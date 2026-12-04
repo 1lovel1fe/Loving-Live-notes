@@ -17,7 +17,11 @@ alter table public.notes enable row level security;
 create policy "eigen notities lezen" on public.notes for select using (auth.uid() = user_id);
 create policy "eigen notities toevoegen" on public.notes for insert with check (auth.uid() = user_id);
 create policy "eigen notities wijzigen" on public.notes for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+grant usage on schema public to authenticated;
+grant select, insert, update on public.notes to authenticated;
 alter publication supabase_realtime add table public.notes;
 ```
 
 Authentication → URL Configuration → Site URL: `https://1lovel1fe.github.io/Loving-Live-notes/`
+
+App: https://1lovel1fe.github.io/Loving-Live-notes/
