@@ -143,6 +143,9 @@ body.selecting{-webkit-user-select:none;user-select:none}
 .card label{display:grid;gap:4px;margin:10px 0;font-size:14px;color:var(--mut)}
 .card input{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bar);color:var(--ink)}
 .card .note{color:var(--mut);font-size:13px;min-height:1em}
+.row.conflict{background:var(--c-yellow)!important}
+.cf{flex:none;align-self:center;font-size:12px;color:var(--mut);margin-left:8px;white-space:nowrap}
+#stat{cursor:pointer}
 .row.flash{animation:flash 1.8s ease}
 @keyframes flash{0%,45%{background:color-mix(in srgb,var(--acc) 24%,transparent)}}
 @media(pointer:coarse){.hint{display:none}}
@@ -240,7 +243,9 @@ function afterHist(){typing=false;sel=null;if(editId&&!find(editId))editId=null;
 let saveT;
 function save(){dirty=true;clearTimeout(saveT);saveT=setTimeout(flush,300);schedulePush()}
 function flush(){clearTimeout(saveT);try{localStorage.setItem(KEY,JSON.stringify({doc,updated:Date.now(),base,dirty}))}catch(e){}}
-const stat=t=>{$('#stat').textContent=t};
+let noteUntil=0;
+const stat=t=>{if(Date.now()<noteUntil)return;$('#stat').textContent=t};
+$('#stat').addEventListener('click',()=>{let c=null;const w=n=>{for(const x of n.children){if(c)return;if(x.conflict){c=x;return}w(x)}};w(doc.root);if(c){noteUntil=0;reveal(c.id)}});
 
 /* ---------- sync between devices (claude db) ---------- */
 let dbRef=null,lastPushed=null,pushing=false,pushAgain=false,pushT,loadT;
@@ -254,18 +259,23 @@ async function push(){
   }catch(e){stat('Offline, synchroniseert later');setTimeout(schedulePush,15000)}
   pushing=false;if(pushAgain){pushAgain=false;push()}
 }
-function flat(d){const m=new Map();const walk=(n,pid)=>n.children.forEach((c,i)=>{m.set(c.id,{text:c.text,done:c.done??null,color:c.color||null,collapsed:!!c.collapsed,p:pid,i,prev:i?n.children[i-1].id:null});walk(c,c.id)});walk(d.root,'root');return m}
+function flat(d){const m=new Map();const walk=(n,pid)=>n.children.forEach((c,i)=>{m.set(c.id,{text:c.text,done:c.done??null,color:c.color||null,collapsed:!!c.collapsed,conflict:c.conflict||null,p:pid,i,prev:i?n.children[i-1].id:null});walk(c,c.id)});walk(d.root,'root');return m}
+let lastConflicts=0;
 function merge(Bd,Ld,Rd){
-  const b=flat(Bd),l=flat(Ld),r=flat(Rd),out=new Map();
+  const b=flat(Bd),l=flat(Ld),r=flat(Rd),out=new Map();lastConflicts=0;
   for(const id of new Set([...l.keys(),...r.keys()])){
     const x=l.get(id),y=r.get(id),z=b.get(id);
-    if(z&&(!x||!y))continue;
+    if(z&&(!x||!y)){const o=x||y;if(o&&o.text!==z.text)out.set(id,{...o,side:x?0:1});continue}
     if(!z){out.set(id,{...(x||y),side:x?0:1});continue}
-    const f={};for(const k of['text','done','color','collapsed'])f[k]=x[k]!==z[k]?x[k]:y[k];
+    const f={};for(const k of['text','done','color','collapsed','conflict'])f[k]=x[k]!==z[k]?x[k]:y[k];
     const lm=x.p!==z.p||x.prev!==z.prev,rm=y.p!==z.p||y.prev!==z.prev,pos=lm||!rm?x:y;
     out.set(id,{...f,p:pos.p,i:pos.i,side:lm||!rm?0:1});
+    if(x.text!==z.text&&y.text!==z.text&&x.text!==y.text){
+      f.text=x.text;lastConflicts++;
+      out.set(uid(),{text:y.text,done:y.done,color:null,collapsed:false,conflict:id,p:pos.p,i:pos.i+0.5,side:2});
+    }
   }
-  const nodes=new Map([...out].map(([id,v])=>[id,{id,text:v.text,done:v.done,color:v.color||undefined,collapsed:v.collapsed,children:[]}]));
+  const nodes=new Map([...out].map(([id,v])=>[id,{id,text:v.text,done:v.done,color:v.color||undefined,collapsed:v.collapsed,conflict:v.conflict||undefined,children:[]}]));
   const kids=new Map();
   for(const[id,v]of out){const pp=v.p==='root'||out.has(v.p)?v.p:'root';if(!kids.has(pp))kids.set(pp,[]);kids.get(pp).push([v.i,v.side,id])}
   const root={id:'root',text:'',done:null,collapsed:false,children:[]},seen=new Set();
@@ -288,7 +298,7 @@ function onRemote(sn){
   if(rs===base||rs===lastPushed){base=rs;flush();if(dirty)schedulePush();return}
   if(!base){applyRemote(d.doc,'Gegevens van je andere apparaat geladen');dirty=false}
   else if(!dirty){applyRemote(d.doc,'Gesynchroniseerd')}
-  else{applyRemote(merge(JSON.parse(base),doc,d.doc),'Samengevoegd');dirty=true;schedulePush()}
+  else{const mg=merge(JSON.parse(base),doc,d.doc),nc=lastConflicts;applyRemote(mg,nc?`${nc} regel${nc>1?'s':''} had${nc>1?'den':''} twee versies, zie geel`:'Samengevoegd');if(nc)noteUntil=Date.now()+20000;dirty=true;schedulePush()}
   base=rs;flush();
 }
 const SB_URL='https://jbarqyjacbkqisvkrsbe.supabase.co',SB_KEY='sb_publishable_yOwhAfS5nNC06eLrkWOGTg_YX9O1D_k';
@@ -370,8 +380,8 @@ const isToggle=t=>isDay(t)||[1,2].includes(head(t));
 const chev='<svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg>';
 function blockHTML(b){
   const h=head(b.text),k=b.children.length,cls=['row'],c=COLORS.includes(b.color)?` data-c="${b.color}"`:'';
-  if(h)cls.push('h'+h);if(k||isToggle(b.text))cls.push('day');if(k)cls.push('par');if(k&&emptyTree(b))cls.push('empty');if(TODAY.has(b.id))cls.push('today');if(b.done)cls.push('done');if(b.collapsed&&k)cls.push('closed');
-  return `<div class="blk" data-id="${b.id}"><div class="${cls.join(' ')}" data-id="${b.id}"${c}><span class="bul"></span>${b.done!==null?`<input type="checkbox" class="ck" ${b.done?'checked':''} aria-label="Afvinken">`:''}<div class="txt">${inline(b.text)}</div>${k?`<button class="fold${b.collapsed?'':' open'}" aria-label="In- of uitklappen">${chev}</button>`:''}</div>${k&&!b.collapsed?`<div class="kids">${b.children.map(blockHTML).join('')}</div>`:''}</div>`;
+  if(h)cls.push('h'+h);if(k||isToggle(b.text))cls.push('day');if(k)cls.push('par');if(k&&emptyTree(b))cls.push('empty');if(TODAY.has(b.id))cls.push('today');if(b.done)cls.push('done');if(b.collapsed&&k)cls.push('closed');if(b.conflict)cls.push('conflict');
+  return `<div class="blk" data-id="${b.id}"><div class="${cls.join(' ')}" data-id="${b.id}"${c}><span class="bul"></span>${b.done!==null?`<input type="checkbox" class="ck" ${b.done?'checked':''} aria-label="Afvinken">`:''}<div class="txt">${inline(b.text)}</div>${b.conflict?'<span class="cf">⚠ andere versie</span>':''}${k?`<button class="fold${b.collapsed?'':' open'}" aria-label="In- of uitklappen">${chev}</button>`:''}</div>${k&&!b.collapsed?`<div class="kids">${b.children.map(blockHTML).join('')}</div>`:''}</div>`;
 }
 const emptyTree=n=>n.children.every(c=>(!c.text.trim()||head(c.text)>0||isDay(c.text))&&emptyTree(c));
 function refreshEmpty(id){for(const a of pathTo(id)){if(!a.children.length)continue;const r=list.querySelector(`.row[data-id="${a.id}"]`);if(r)r.classList.toggle('empty',emptyTree(a))}}
@@ -386,6 +396,7 @@ function findToday(){
   walk(doc.root);return out;
 }
 function render(pos){
+  {const w=n=>{for(const c of n.children){if(c.conflict&&!find(c.conflict))delete c.conflict;w(c)}};w(doc.root)}
   const r=rootNode();TODAY=findToday();
   if(!r.children.length)r.children.push(B(''));
   const t=$('#title');
@@ -422,6 +433,7 @@ function mount(id,pos,end){
       const ins=v.slice(a,v.length-z);
       if(ins.includes('\n')){ta.value=prevVal;n.text=prevVal;const last=insertAfter(id,parse(ins));if(last){editId=last.id;render('end')}return}
     }
+    if(n.conflict){delete n.conflict;row.classList.remove('conflict');row.querySelector('.cf')?.remove()}
     prevVal=v;n.text=v;refreshEmpty(id);row.classList.remove('h1','h2','h3');const h=head(ta.value);if(h)row.classList.add('h'+h);grow(ta);save()});
   ta.addEventListener('keydown',onKey);
   ta.addEventListener('paste',onPaste);

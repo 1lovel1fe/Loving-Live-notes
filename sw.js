@@ -1,4 +1,4 @@
-const V='lln-v1';
+const V='lln-v2';
 const SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 const LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL).then(()=>c.add(LIB).catch(()=>{}))));self.skipWaiting()});
