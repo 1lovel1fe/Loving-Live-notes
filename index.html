@@ -148,6 +148,7 @@ body.selecting{-webkit-user-select:none;user-select:none}
 #stat{cursor:pointer}
 .row.calb{background:color-mix(in srgb,var(--red) 8%,transparent)}
 .row.calb .bul::after{background:var(--red)}
+.evn{flex:none;align-self:center;font-size:12px;color:var(--red);margin-left:8px;white-space:nowrap}
 .row.flash{animation:flash 1.8s ease}
 @keyframes flash{0%,45%{background:color-mix(in srgb,var(--acc) 24%,transparent)}}
 @media(pointer:coarse){.hint{display:none}}
@@ -284,12 +285,12 @@ function merge(Bd,Ld,Rd){
   const root={id:'root',text:'',done:null,collapsed:false,children:[]},seen=new Set();
   const attach=(pid,node)=>{for(const[,,id]of(kids.get(pid)||[]).sort((a,c)=>a[0]-c[0]||a[1]-c[1])){if(seen.has(id))continue;seen.add(id);const n=nodes.get(id);node.children.push(n);attach(id,n)}};
   attach('root',root);for(const[id,n]of nodes)if(!seen.has(id)){seen.add(id);root.children.push(n);attach(id,n)}
-  return{title:Ld.title!==Bd.title?Ld.title:Rd.title,root,calSeen:[...new Set([...(Ld.calSeen||[]),...(Rd.calSeen||[])])]};
+  return{title:Ld.title!==Bd.title?Ld.title:Rd.title,root,calSeen:[...new Set([...(Ld.calSeen||[]),...(Rd.calSeen||[])])],calUrl:Ld.calUrl!==Bd.calUrl?Ld.calUrl:Rd.calUrl};
 }
 function applyRemote(d,note){
   const ta=list.querySelector('textarea.ed'),pos=ta?ta.selectionStart:'end';
   snap();doc=JSON.parse(JSON.stringify(d));typing=false;if(zoom&&!find(zoom))zoom=null;if(sel&&(!find(sel.a)||!find(sel.h)))sel=null;
-  if(editId&&!find(editId))editId=null;render(pos);if(note)stat(note);
+  if(editId&&!find(editId))editId=null;render(pos);if(note)stat(note);if(doc.calUrl&&!calLast)setTimeout(()=>calRefresh(),500);
 }
 function onRemote(sn){
   clearTimeout(loadT);
@@ -384,7 +385,8 @@ const chev='<svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg>';
 function blockHTML(b){
   const h=head(b.text),k=b.children.length,cls=['row'],c=COLORS.includes(b.color)?` data-c="${b.color}"`:'';
   if(h)cls.push('h'+h);if(k||isToggle(b.text))cls.push('day');if(k)cls.push('par');if(k&&emptyTree(b))cls.push('empty');if(TODAY.has(b.id))cls.push('today');if(b.done)cls.push('done');if(b.collapsed&&k)cls.push('closed');if(b.conflict)cls.push('conflict');if(b.cal)cls.push('calb');
-  return `<div class="blk" data-id="${b.id}"><div class="${cls.join(' ')}" data-id="${b.id}"${c}><span class="bul"></span>${b.done!==null?`<input type="checkbox" class="ck" ${b.done?'checked':''} aria-label="Afvinken">`:''}<div class="txt">${inline(b.text)}</div>${b.conflict?'<span class="cf">⚠ andere versie</span>':''}${k?`<button class="fold${b.collapsed?'':' open'}" aria-label="In- of uitklappen">${chev}</button>`:''}</div>${k&&!b.collapsed?`<div class="kids">${b.children.map(blockHTML).join('')}</div>`:''}</div>`;
+  let nb=0;if(b.collapsed&&k&&isDay(b.text)){const w=n=>{for(const c of n.children){if(c.cal)nb++;else if(isDay(c.text)||/^(za|zo)\b/i.test(plainText(c.text).trim()))w(c)}};w(b)}
+  return `<div class="blk" data-id="${b.id}"><div class="${cls.join(' ')}" data-id="${b.id}"${c}><span class="bul"></span>${b.done!==null?`<input type="checkbox" class="ck" ${b.done?'checked':''} aria-label="Afvinken">`:''}<div class="txt">${inline(b.text)}</div>${nb?`<span class="evn" title="Afspraken">◷ ${nb}</span>`:''}${b.conflict?'<span class="cf">⚠ andere versie</span>':''}${k?`<button class="fold${b.collapsed?'':' open'}" aria-label="In- of uitklappen">${chev}</button>`:''}</div>${k&&!b.collapsed?`<div class="kids">${b.children.map(blockHTML).join('')}</div>`:''}</div>`;
 }
 const emptyTree=n=>n.children.every(c=>(!c.text.trim()||head(c.text)>0||isDay(c.text))&&emptyTree(c));
 function refreshEmpty(id){for(const a of pathTo(id)){if(!a.children.length)continue;const r=list.querySelector(`.row[data-id="${a.id}"]`);if(r)r.classList.toggle('empty',emptyTree(a))}}
@@ -791,6 +793,7 @@ tb.addEventListener('pointerup',e=>{
 
 /* ---------- agenda (ICS feed, e.g. Proton Calendar share link) ---------- */
 const CALK='lln.cal',CALU='lln.calurl';
+const calUrl=()=>{let u=doc.calUrl||'';if(!u){try{u=localStorage.getItem(CALU)||''}catch(e){}if(u&&doc.calUrl===undefined){doc.calUrl=u;save()}}return u};
 let CAL={};try{CAL=JSON.parse(localStorage.getItem(CALK)||'{}').ev||{}}catch(e){}
 const pad2=n=>String(n).padStart(2,'0');
 const ymd=(y,m,d)=>`${y}-${pad2(m+1)}-${pad2(d)}`;
@@ -891,7 +894,7 @@ function calBuild(txt){
 }
 let calBusy=false,calLast=0;
 async function calRefresh(force){
-  let url='';try{url=localStorage.getItem(CALU)||''}catch(e){}
+  const url=calUrl();
   if(!url||!sb||!userId||calBusy||!navigator.onLine)return;
   if(!force&&Date.now()-calLast<10*60e3)return;
   calBusy=true;
@@ -947,7 +950,7 @@ function calApply(){
   const feed=new Set();let ch=false;
   for(const date of Object.keys(CAL))for(const e of CAL[date]){
     if(!e.k)continue;feed.add(e.k);
-    const ver=`${date}|${e.t}|${e.s}`,text=e.t?`${e.t} ${e.s}`:e.s,have=ex.get(e.k);
+    const ver=`${date}|${e.t}|${e.s}|${e.u||''}`,text=e.t?`${e.t}${e.u?'-'+e.u:''} ${e.s}`:e.s,have=ex.get(e.k);
     if(have){
       seen.add(e.k);if(have.n.calv===ver)continue;
       have.n.text=text;have.n.calv=ver;ch=true;
@@ -971,14 +974,14 @@ function calApply(){
   if(ch||arr.length!==(doc.calSeen||[]).length){doc.calSeen=arr;if(ch)snap();render();save()}
 }
 function calDialog(){
-  let url='';try{url=localStorage.getItem(CALU)||''}catch(e){}
+  const url=calUrl();
   let at=0;try{at=JSON.parse(localStorage.getItem(CALK)||'{}').at||0}catch(e){}
   dialog('Agenda koppelen',`<p>Plak hier de deellink van je agenda. Je afspraken verschijnen dan onder de juiste dag. De app leest alleen, hij verandert niets in je agenda.</p>
 <p class="note">Proton Calendar: Instellingen → Alle instellingen → Agenda's → kies je agenda → <b>Delen met iedereen</b> → Link maken → Volledige weergave → Link kopiëren. Werkt ook met een iCal-link van Google of Outlook.</p>
 <label>Agendalink<input id="calu" type="url" placeholder="https://calendar.proton.me/api/calendar/v1/url/…" value="${esc(url)}"></label>
 <p class="note">${at?'Laatst bijgewerkt: '+new Date(at).toLocaleString('nl-NL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):userId?'':'Log eerst in via ⋯ → Synchronisatie.'}</p>`,[
-    ...(url?[['Ontkoppelen',()=>{try{localStorage.removeItem(CALU);localStorage.removeItem(CALK)}catch(e){}CAL={};render();stat('Agenda ontkoppeld')}]]:[]),
-    ['Opslaan',()=>{const v=$('#calu').value.trim();if(!/^https:\/\//.test(v)){$('#calu').focus();return false}try{localStorage.setItem(CALU,v)}catch(e){}stat('Agenda ophalen…');calRefresh(true)},true]]);
+    ...(url?[['Ontkoppelen',()=>{try{localStorage.removeItem(CALU);localStorage.removeItem(CALK)}catch(e){}doc.calUrl='';save();CAL={};render();stat('Agenda ontkoppeld')}]]:[]),
+    ['Opslaan',()=>{const v=$('#calu').value.trim();if(!/^https:\/\//.test(v)){$('#calu').focus();return false}try{localStorage.setItem(CALU,v)}catch(e){}doc.calUrl=v;save();stat('Agenda ophalen…');calRefresh(true)},true]]);
 }
 setInterval(()=>{if(!document.hidden)calRefresh()},15*60e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){calApply();calRefresh()}});
