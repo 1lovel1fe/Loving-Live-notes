@@ -22,6 +22,14 @@ grant select, insert, update on public.notes to authenticated;
 alter publication supabase_realtime add table public.notes;
 ```
 
-Authentication → URL Configuration → Site URL: `https://1lovel1fe.github.io/Loving-Live-notes/`
+Authentication → URL Configuration → Site URL: `https://notes.connecting-energy.nl/`
 
-App: https://1lovel1fe.github.io/Loving-Live-notes/
+App: https://notes.connecting-energy.nl/
+
+## Agenda (optioneel)
+
+Afspraken uit een agenda (bijv. Proton Calendar) verschijnen onder de juiste dag.
+
+1. Supabase → **Edge Functions** → **Deploy a new function** → **Via Editor**. Naam: `ical`. Plak de inhoud van `supabase/functions/ical/index.ts` en klik **Deploy**.
+2. Zet bij de functie **Verify JWT** uit (de functie controleert zelf of je bent ingelogd).
+3. In de app: ⋯ → **Agenda koppelen…** en plak de deellink van je agenda (Proton: Instellingen → Agenda's → Delen met iedereen → Link maken → Volledige weergave).
