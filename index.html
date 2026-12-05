@@ -270,7 +270,9 @@ async function push(){
   try{
     await Promise.race([dbRef.set({doc:JSON.parse(str),rev:Date.now(),device:DEVICE}),new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout'}),15000))]);
     base=str;if(JSON.stringify(doc)===str)dirty=false;flush();stat(dirty?'Wijzigingen…':'Gesynchroniseerd');
-  }catch(e){stat('Offline, synchroniseert later');setTimeout(schedulePush,15000)}
+  }catch(e){
+    if(e&&e.code==='conflict'){stat('Samenvoegen met ander apparaat…');pushing=false;try{await dbRef.pull()}catch(x){}schedulePush();return}
+    stat('Offline, synchroniseert later');setTimeout(schedulePush,15000)}
   pushing=false;if(pushAgain){pushAgain=false;push()}
 }
 function flat(d){const m=new Map();const walk=(n,pid)=>n.children.forEach((c,i)=>{m.set(c.id,{text:c.text,done:c.done??null,color:c.color||null,collapsed:!!c.collapsed,conflict:c.conflict||null,cal:c.cal||null,calv:c.calv||null,cald:c.cald||null,p:pid,i,prev:i?n.children[i-1].id:null});walk(c,c.id)});walk(d.root,'root');return m}
@@ -323,17 +325,24 @@ async function deriveKey(pw,salt){const m=await crypto.subtle.importKey('raw',ne
 async function enc(obj){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},cryptoKey,new TextEncoder().encode(JSON.stringify(obj)));return{iv:toB64(iv),data:toB64(ct)}}
 async function dec(row){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:fromB64(row.iv)},cryptoKey,fromB64(row.data));return JSON.parse(new TextDecoder().decode(pt))}
 function makeRef(){
-  let cb=null,lastRev=0;
+  let cb=null,lastRev=0,knownRev=null;
   const emit=async row=>{
     if(!cb)return;
     if(!row||!row.data){cb({exists:false,metadata:{fromCache:false,hasPendingWrites:false},data:()=>null});return}
-    if(row.rev&&row.rev===lastRev)return;lastRev=row.rev||0;
+    knownRev=row.rev??0;if(row.rev&&row.rev===lastRev)return;lastRev=row.rev||0;
     try{const d=await dec(row);cb({exists:true,metadata:{fromCache:false,hasPendingWrites:false},data:()=>({doc:d,rev:row.rev,device:row.device})})}
     catch(e){stat('Kan niet ontsleutelen: ander wachtwoord?')}
   };
-  const pull=async()=>{const {data,error}=await sb.from('notes').select('data,iv,rev,device').eq('user_id',userId).maybeSingle();if(error)throw error;await emit(data)};
+  const pull=async()=>{const {data,error}=await sb.from('notes').select('data,iv,rev,device').eq('user_id',userId).maybeSingle();if(error)throw error;if(!data)knownRev=null;await emit(data)};
   return{
-    async set(o){const e=await enc(o.doc);const {error}=await sb.from('notes').upsert({user_id:userId,data:e.data,iv:e.iv,rev:o.rev,device:o.device,updated_at:new Date().toISOString()});if(error)throw error;lastRev=o.rev},
+    pull,
+    async set(o){
+      const e=await enc(o.doc),row={data:e.data,iv:e.iv,rev:o.rev,device:o.device,updated_at:new Date().toISOString()};
+      // only overwrite the version we last saw; otherwise fetch + merge first (never lose another device's changes)
+      if(knownRev===null){const {error}=await sb.from('notes').insert({user_id:userId,...row});if(error){if(error.code==='23505')throw{code:'conflict'};throw error}}
+      else{const {data,error}=await sb.from('notes').update(row).eq('user_id',userId).eq('rev',knownRev).select('rev');if(error)throw error;if(!data||!data.length)throw{code:'conflict'}}
+      knownRev=o.rev;lastRev=o.rev;
+    },
     onSnapshot(next,err){
       cb=next;pull().catch(err);
       try{sb.channel('notes-'+userId).on('postgres_changes',{event:'*',schema:'public',table:'notes',filter:'user_id=eq.'+userId},p=>{if(p.new&&p.new.data)emit(p.new);else pull().catch(()=>{})}).subscribe()}catch(e){}
