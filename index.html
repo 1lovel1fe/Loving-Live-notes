@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Loving Live notes</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#222326">
+<meta name="theme-color" content="#16191d">
 <link rel="icon" href="icon-192.png?v=4"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
@@ -64,7 +64,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .row.done .txt{text-decoration:line-through;color:var(--mut)}
 .row.day .txt{cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 /* ---------- zachte stijl (aan/uit via ⋯-menu) ---------- */
-:root.soft{--bg:light-dark(#f9f7f3,#222326);--ink:light-dark(#363a40,#d3d5d9);--mut:light-dark(#979ca3,#83878e);--line:light-dark(#e8e4dd,#34363b);--acc:light-dark(#5a8ac0,#8db4dc);--sel:light-dark(#e4edf8,#2c3c50);--bar:light-dark(#f0ede7,#2a2b2f);--green:light-dark(#3f9a55,#8fcf9c);--lred:light-dark(#efb0ae,#d99a98);--c-yellow:light-dark(#f8f0d2,#3d3826);--c-red:light-dark(#f8e3e1,#3e2c2d);--c-pink:light-dark(#f8e6ef,#3c2c38);--c-green:light-dark(#e2f1e3,#283a2e);--c-blue:light-dark(#e3edf8,#283647);--c-purple:light-dark(#ece6f8,#332e45);--c-gray:light-dark(#eeece8,#303135)}
+:root.soft{--bg:light-dark(#f9f7f3,#16191d);--ink:light-dark(#363a40,#d3d5d9);--mut:light-dark(#979ca3,#83878e);--line:light-dark(#e8e4dd,#34363b);--acc:light-dark(#5a8ac0,#8db4dc);--sel:light-dark(#e4edf8,#2c3c50);--bar:light-dark(#f0ede7,#2a2b2f);--green:light-dark(#3f9a55,#8fcf9c);--lred:light-dark(#efb0ae,#d99a98);--c-yellow:light-dark(#f8f0d2,#3d3826);--c-red:light-dark(#f8e3e1,#3e2c2d);--c-pink:light-dark(#f8e6ef,#3c2c38);--c-green:light-dark(#e2f1e3,#283a2e);--c-blue:light-dark(#e3edf8,#283647);--c-purple:light-dark(#ece6f8,#332e45);--c-gray:light-dark(#eeece8,#303135)}
 .soft body{line-height:1.65}
 .soft header{background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .soft #title{font-weight:650;letter-spacing:-.015em}
@@ -173,7 +173,6 @@ body.selecting{-webkit-user-select:none;user-select:none}
       <button data-m="import">Plakken uit Logseq…</button>
       <button data-m="keys">Sneltoetsen</button>
       <button data-m="cal">Agenda koppelen…</button>
-      <button data-m="theme">Licht / donker</button>
       <button data-m="soft">Zachte stijl aan / uit</button>
       <button data-m="sync">Synchronisatie / inloggen…</button>
     </div>
@@ -211,7 +210,6 @@ body.selecting{-webkit-user-select:none;user-select:none}
 <script>
 {
 const KEY='outliner.v1';
-try{document.documentElement.dataset.theme=localStorage.getItem('outliner.theme')||'dark'}catch(e){document.documentElement.dataset.theme='dark'}
 try{document.documentElement.classList.toggle('soft',localStorage.getItem('outliner.soft')!=='0')}catch(e){document.documentElement.classList.add('soft')}
 const $=s=>document.querySelector(s);
 const list=$('#list'),tb=$('#tb'),sink=$('#sink'),ghost=$('#ghost'),drop=$('#drop');
@@ -1059,7 +1057,6 @@ $('#menu').addEventListener('click',e=>{
   if(m==='soft'){const on=document.documentElement.classList.toggle('soft');try{localStorage.setItem('outliner.soft',on?'1':'0')}catch(e){}stat(on?'Zachte stijl aan':'Zachte stijl uit')}
   if(m==='search')openSearch();
   if(m==='cal')calDialog();
-  if(m==='theme'){const t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;try{localStorage.setItem('outliner.theme',t)}catch(e){}stat(t==='dark'?'Donker':'Licht')}
   if(m==='sync'){if(userId)dialog('Synchronisatie','<p>Je bent ingelogd en je notities worden versleuteld gesynchroniseerd.</p>',[['Uitloggen',()=>{sb.auth.signOut();try{localStorage.removeItem('lln.key')}catch(e){}location.reload()}]]);else showLogin()}
   if(m==='fold')setAll(true);
   if(m==='open')setAll(false);
