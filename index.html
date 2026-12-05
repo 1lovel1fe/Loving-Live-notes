@@ -1114,7 +1114,7 @@ function moveDayDialog(ids){
     if(editId)unmount();snap();
     const K=tg.n.children;if(K.length===1&&!K[0].text.trim()&&!K[0].children.length)K.pop();
     for(const id of mv){const f=find(id);f.p.children.splice(f.i,1);K.push(f.n)}
-    sel=null;$('#dlg').hidden=true;render();save();stat(`Verplaatst naar ${b.firstChild.textContent}`);
+    sel=null;$('#dlg').hidden=true;render();save();reveal(mv[0]);stat(`Verplaatst naar ${b.firstChild.textContent}`);
   });
 }
 
