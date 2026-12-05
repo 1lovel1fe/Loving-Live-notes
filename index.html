@@ -146,11 +146,8 @@ body.selecting{-webkit-user-select:none;user-select:none}
 .row.conflict{background:var(--c-yellow)!important}
 .cf{flex:none;align-self:center;font-size:12px;color:var(--mut);margin-left:8px;white-space:nowrap}
 #stat{cursor:pointer}
-.evs{display:grid;gap:2px;margin:1px 0 4px 27px}
-.ev{display:flex;gap:10px;align-items:baseline;font-size:13px;line-height:1.45;padding:3px 10px;border-radius:7px;background:color-mix(in srgb,var(--red) 9%,transparent);color:var(--ink)}
-.ev b{flex:none;font-weight:600;color:var(--red);font-variant-numeric:tabular-nums;min-width:3.1em}
-.ev span{overflow-wrap:anywhere}
-.evn{flex:none;align-self:center;font-size:12px;color:var(--red);margin-left:8px;white-space:nowrap}
+.row.calb{background:color-mix(in srgb,var(--red) 8%,transparent)}
+.row.calb .bul::after{background:var(--red)}
 .row.flash{animation:flash 1.8s ease}
 @keyframes flash{0%,45%{background:color-mix(in srgb,var(--acc) 24%,transparent)}}
 @media(pointer:coarse){.hint{display:none}}
@@ -265,7 +262,7 @@ async function push(){
   }catch(e){stat('Offline, synchroniseert later');setTimeout(schedulePush,15000)}
   pushing=false;if(pushAgain){pushAgain=false;push()}
 }
-function flat(d){const m=new Map();const walk=(n,pid)=>n.children.forEach((c,i)=>{m.set(c.id,{text:c.text,done:c.done??null,color:c.color||null,collapsed:!!c.collapsed,conflict:c.conflict||null,p:pid,i,prev:i?n.children[i-1].id:null});walk(c,c.id)});walk(d.root,'root');return m}
+function flat(d){const m=new Map();const walk=(n,pid)=>n.children.forEach((c,i)=>{m.set(c.id,{text:c.text,done:c.done??null,color:c.color||null,collapsed:!!c.collapsed,conflict:c.conflict||null,cal:c.cal||null,calv:c.calv||null,cald:c.cald||null,p:pid,i,prev:i?n.children[i-1].id:null});walk(c,c.id)});walk(d.root,'root');return m}
 let lastConflicts=0;
 function merge(Bd,Ld,Rd){
   const b=flat(Bd),l=flat(Ld),r=flat(Rd),out=new Map();lastConflicts=0;
@@ -273,7 +270,7 @@ function merge(Bd,Ld,Rd){
     const x=l.get(id),y=r.get(id),z=b.get(id);
     if(z&&(!x||!y)){const o=x||y;if(o&&o.text!==z.text)out.set(id,{...o,side:x?0:1});continue}
     if(!z){out.set(id,{...(x||y),side:x?0:1});continue}
-    const f={};for(const k of['text','done','color','collapsed','conflict'])f[k]=x[k]!==z[k]?x[k]:y[k];
+    const f={};for(const k of['text','done','color','collapsed','conflict','cal','calv','cald'])f[k]=x[k]!==z[k]?x[k]:y[k];
     const lm=x.p!==z.p||x.prev!==z.prev,rm=y.p!==z.p||y.prev!==z.prev,pos=lm||!rm?x:y;
     out.set(id,{...f,p:pos.p,i:pos.i,side:lm||!rm?0:1});
     if(x.text!==z.text&&y.text!==z.text&&x.text!==y.text){
@@ -281,13 +278,13 @@ function merge(Bd,Ld,Rd){
       out.set(uid(),{text:y.text,done:y.done,color:null,collapsed:false,conflict:id,p:pos.p,i:pos.i+0.5,side:2});
     }
   }
-  const nodes=new Map([...out].map(([id,v])=>[id,{id,text:v.text,done:v.done,color:v.color||undefined,collapsed:v.collapsed,conflict:v.conflict||undefined,children:[]}]));
+  const nodes=new Map([...out].map(([id,v])=>[id,{id,text:v.text,done:v.done,color:v.color||undefined,collapsed:v.collapsed,conflict:v.conflict||undefined,...(v.cal?{cal:v.cal,calv:v.calv,cald:v.cald}:{}),children:[]}]));
   const kids=new Map();
   for(const[id,v]of out){const pp=v.p==='root'||out.has(v.p)?v.p:'root';if(!kids.has(pp))kids.set(pp,[]);kids.get(pp).push([v.i,v.side,id])}
   const root={id:'root',text:'',done:null,collapsed:false,children:[]},seen=new Set();
   const attach=(pid,node)=>{for(const[,,id]of(kids.get(pid)||[]).sort((a,c)=>a[0]-c[0]||a[1]-c[1])){if(seen.has(id))continue;seen.add(id);const n=nodes.get(id);node.children.push(n);attach(id,n)}};
   attach('root',root);for(const[id,n]of nodes)if(!seen.has(id)){seen.add(id);root.children.push(n);attach(id,n)}
-  return{title:Ld.title!==Bd.title?Ld.title:Rd.title,root};
+  return{title:Ld.title!==Bd.title?Ld.title:Rd.title,root,calSeen:[...new Set([...(Ld.calSeen||[]),...(Rd.calSeen||[])])]};
 }
 function applyRemote(d,note){
   const ta=list.querySelector('textarea.ed'),pos=ta?ta.selectionStart:'end';
@@ -385,9 +382,9 @@ const isDay=t=>DAY.test(plainText(t).trim());
 const isToggle=t=>isDay(t)||[1,2].includes(head(t));
 const chev='<svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg>';
 function blockHTML(b){
-  const h=head(b.text),k=b.children.length,cls=['row'],ev=evHTML(b),c=COLORS.includes(b.color)?` data-c="${b.color}"`:'';
-  if(h)cls.push('h'+h);if(k||isToggle(b.text))cls.push('day');if(k)cls.push('par');if(k&&emptyTree(b))cls.push('empty');if(TODAY.has(b.id))cls.push('today');if(b.done)cls.push('done');if(b.collapsed&&k)cls.push('closed');if(b.conflict)cls.push('conflict');
-  return `<div class="blk" data-id="${b.id}"><div class="${cls.join(' ')}" data-id="${b.id}"${c}><span class="bul"></span>${b.done!==null?`<input type="checkbox" class="ck" ${b.done?'checked':''} aria-label="Afvinken">`:''}<div class="txt">${inline(b.text)}</div>${ev.badge}${b.conflict?'<span class="cf">⚠ andere versie</span>':''}${k?`<button class="fold${b.collapsed?'':' open'}" aria-label="In- of uitklappen">${chev}</button>`:''}</div>${ev.list}${k&&!b.collapsed?`<div class="kids">${b.children.map(blockHTML).join('')}</div>`:''}</div>`;
+  const h=head(b.text),k=b.children.length,cls=['row'],c=COLORS.includes(b.color)?` data-c="${b.color}"`:'';
+  if(h)cls.push('h'+h);if(k||isToggle(b.text))cls.push('day');if(k)cls.push('par');if(k&&emptyTree(b))cls.push('empty');if(TODAY.has(b.id))cls.push('today');if(b.done)cls.push('done');if(b.collapsed&&k)cls.push('closed');if(b.conflict)cls.push('conflict');if(b.cal)cls.push('calb');
+  return `<div class="blk" data-id="${b.id}"><div class="${cls.join(' ')}" data-id="${b.id}"${c}><span class="bul"></span>${b.done!==null?`<input type="checkbox" class="ck" ${b.done?'checked':''} aria-label="Afvinken">`:''}<div class="txt">${inline(b.text)}</div>${b.conflict?'<span class="cf">⚠ andere versie</span>':''}${k?`<button class="fold${b.collapsed?'':' open'}" aria-label="In- of uitklappen">${chev}</button>`:''}</div>${k&&!b.collapsed?`<div class="kids">${b.children.map(blockHTML).join('')}</div>`:''}</div>`;
 }
 const emptyTree=n=>n.children.every(c=>(!c.text.trim()||head(c.text)>0||isDay(c.text))&&emptyTree(c));
 function refreshEmpty(id){for(const a of pathTo(id)){if(!a.children.length)continue;const r=list.querySelector(`.row[data-id="${a.id}"]`);if(r)r.classList.toggle('empty',emptyTree(a))}}
@@ -403,7 +400,7 @@ function findToday(){
 }
 function render(pos){
   {const w=n=>{for(const c of n.children){if(c.conflict&&!find(c.conflict))delete c.conflict;w(c)}};w(doc.root)}
-  const r=rootNode();TODAY=findToday();mapDays();
+  const r=rootNode();TODAY=findToday();
   if(!r.children.length)r.children.push(B(''));
   const t=$('#title');
   if(zoom){
@@ -859,21 +856,22 @@ function calBuild(txt){
   const evs=icsParse(txt),out={},now=new Date();
   const from=dayNum(now.getFullYear(),now.getMonth(),now.getDate())-62,to=from+62+400;
   const over=new Set();for(const e of evs)if(e.rid&&e.uid)over.add(e.uid+'|'+(e.rid.all?ymd(e.rid.y,e.rid.m,e.rid.d):e.rid.ms));
-  const add=(e,y,m,d)=>{
+  const add=(e,y,m,d,key)=>{
     const s=e.s;
     if(s.all){
       let len=1;if(e.e&&e.e.all)len=Math.max(1,dayNum(e.e.y,e.e.m,e.e.d)-dayNum(s.y,s.m,s.d));
-      for(let k=0;k<len&&k<62;k++){const dt=new Date(y,m,d+k,12),dn=dayNum(dt.getFullYear(),dt.getMonth(),dt.getDate());if(dn<from||dn>to)continue;(out[keyOf(dt)]??=[]).push({t:'',s:e.sum||'(geen titel)'})}
+      for(let k=0;k<len&&k<62;k++){const dt=new Date(y,m,d+k,12),dn=dayNum(dt.getFullYear(),dt.getMonth(),dt.getDate());if(dn<from||dn>to)continue;(out[keyOf(dt)]??=[]).push({t:'',s:e.sum||'(geen titel)',k:key+(k?'#'+k:'')})}
       return;
     }
     const ms=wallMs(y,m,d,s.h,s.mi,s.s,s.tz),dt=new Date(ms),dn=dayNum(dt.getFullYear(),dt.getMonth(),dt.getDate());
     if(dn<from||dn>to)return;
     let em=null;if(e.e&&e.e.ms)em=ms+(e.e.ms-s.ms);
-    (out[keyOf(dt)]??=[]).push({t:`${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`,u:em?`${pad2(new Date(em).getHours())}:${pad2(new Date(em).getMinutes())}`:'',s:e.sum||'(geen titel)'});
+    (out[keyOf(dt)]??=[]).push({t:`${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`,u:em?`${pad2(new Date(em).getHours())}:${pad2(new Date(em).getMinutes())}`:'',s:e.sum||'(geen titel)',k:key});
   };
   for(const e of evs){
     if(e.st==='CANCELLED')continue;const s=e.s;
-    if(!e.rr||e.rid){add(e,s.y,s.m,s.d);continue}
+    const uidk=e.uid||(e.sum+'@'+ymd(s.y,s.m,s.d));
+    if(!e.rr||e.rid){add(e,s.y,s.m,s.d,e.rid?uidk+'|'+ymd(e.rid.y,e.rid.m,e.rid.d):uidk);continue}
     const rr=e.rr,cnt=rr.COUNT?+rr.COUNT:Infinity,until=rr.UNTIL?icsDate(rr.UNTIL,{}):null;
     const ex=new Set(e.ex.filter(Boolean).map(x=>x.all?ymd(x.y,x.m,x.d):x.ms));
     let n=0;const start=dayNum(s.y,s.m,s.d),lim=Math.min(to+1,start+366*30);
@@ -885,7 +883,7 @@ function calBuild(txt){
       n++;
       const k=s.all?ymd(y,m,d):ms;
       if(ex.has(k)||over.has(e.uid+'|'+k))continue;
-      add(e,y,m,d);
+      add(e,y,m,d,uidk+'|'+ymd(y,m,d));
     }
   }
   for(const k in out)out[k].sort((a,b)=>(a.t||'').localeCompare(b.t||''));
@@ -902,9 +900,9 @@ async function calRefresh(force){
     if(error)throw error;
     const txt=typeof data==='string'?data:await new Response(data).text();
     if(!/BEGIN:VCALENDAR/.test(txt))throw new Error('Geen agenda ontvangen');
-    CAL=calBuild(txt);calLast=Date.now();
+    CAL=calBuild(txt);calLast=Date.now();calFresh=true;
     try{localStorage.setItem(CALK,JSON.stringify({at:calLast,ev:CAL}))}catch(e){}
-    if(!editId)render();
+    calApply();
     if(force)stat('Agenda bijgewerkt');
   }catch(e){
     console.warn('agenda',e);if(!force)return;
@@ -930,15 +928,47 @@ function mapDays(){
     walk(c)}};
   walk(doc.root);DAYKEY=m;
 }
-function evHTML(b){
-  const k=DAYKEY.get(b.id);if(!k)return{badge:'',list:''};
-  const keys=Array.isArray(k)?k:k.wk,many=keys.length>1;
-  const evs=keys.flatMap((x,i)=>(CAL[x]||[]).map(e=>({...e,pre:many&&Array.isArray(k)?(i?'Zo ':'Za '):''})));
-  if(!evs.length)return{badge:'',list:''};
-  const open=!b.collapsed||!b.children.length;
-  const badge=!open?`<span class="evn" title="Afspraken">◷ ${evs.length}</span>`:'';
-  const list=open&&Array.isArray(k)?`<div class="evs">${evs.map(e=>`<div class="ev"><b>${esc(e.pre+(e.t||'hele dag'))}</b><span>${esc(e.s)}</span></div>`).join('')}</div>`:'';
-  return{badge,list};
+const calTime=n=>(n.calv||'').split('|')[1]||'';
+function calHash(k){let h=2166136261;for(let i=0;i<k.length;i++){h^=k.charCodeAt(i);h=Math.imul(h,16777619)}return'c'+(h>>>0).toString(36)}
+function calInsert(day,node){
+  const t=calTime(node),K=day.children;let j=-1,last=-1;
+  for(let i=0;i<K.length;i++)if(K[i].cal){if(j<0&&calTime(K[i])>t)j=i;last=i}
+  if(j<0)j=last+1;K.splice(j,0,node);
+}
+let calFresh=false;
+/* turn agenda events into real blocks under their day (move, nest, insert freely) */
+function calApply(){
+  if(editId||sel||!CAL||(!calFresh&&!Object.keys(CAL).length))return;
+  mapDays();
+  const dayFor=new Map();
+  for(const[id,k]of DAYKEY)if(Array.isArray(k)){for(const x of k)if(!dayFor.has(x)||k.length===1)dayFor.set(x,id)}
+  const seen=new Set(doc.calSeen||[]),ex=new Map(),drop=[];
+  const walk=n=>{for(const c of n.children){if(c.cal){if(ex.has(c.cal)){delete c.cal;delete c.calv;delete c.cald}else ex.set(c.cal,{n:c,p:n})}walk(c)}};walk(doc.root);
+  const feed=new Set();let ch=false;
+  for(const date of Object.keys(CAL))for(const e of CAL[date]){
+    if(!e.k)continue;feed.add(e.k);
+    const ver=`${date}|${e.t}|${e.s}`,text=e.t?`${e.t} ${e.s}`:e.s,have=ex.get(e.k);
+    if(have){
+      seen.add(e.k);if(have.n.calv===ver)continue;
+      have.n.text=text;have.n.calv=ver;ch=true;
+      if(have.n.cald!==date){const tg=dayFor.get(date),tn=tg&&find(tg);if(tn&&tn.n!==have.p){have.p.children.splice(have.p.children.indexOf(have.n),1);calInsert(tn.n,have.n);have.p=tn.n}have.n.cald=date}
+      continue;
+    }
+    if(seen.has(e.k))continue;
+    const tg=dayFor.get(date),tn=tg&&find(tg);if(!tn)continue;
+    let id=calHash(e.k);if(find(id))id=uid();
+    calInsert(tn.n,{id,text,done:null,collapsed:false,children:[],cal:e.k,calv:ver,cald:date});seen.add(e.k);ch=true;
+  }
+  if(calFresh){
+    const now=new Date(),lo=keyOf(new Date(now.getFullYear(),now.getMonth(),now.getDate()-60));
+    for(const[k,h]of ex)if(!feed.has(k)&&(h.n.cald||'')>=lo){
+      if(!h.n.children.some(c=>c.text.trim())){h.p.children.splice(h.p.children.indexOf(h.n),1)}
+      else{delete h.n.cal;delete h.n.calv;delete h.n.cald;h.n.text='✕ '+h.n.text}
+      ch=true;
+    }
+  }
+  const arr=[...seen];if(arr.length>3000)arr.splice(0,arr.length-3000);
+  if(ch||arr.length!==(doc.calSeen||[]).length){doc.calSeen=arr;if(ch)snap();render();save()}
 }
 function calDialog(){
   let url='';try{url=localStorage.getItem(CALU)||''}catch(e){}
@@ -951,7 +981,7 @@ function calDialog(){
     ['Opslaan',()=>{const v=$('#calu').value.trim();if(!/^https:\/\//.test(v)){$('#calu').focus();return false}try{localStorage.setItem(CALU,v)}catch(e){}stat('Agenda ophalen…');calRefresh(true)},true]]);
 }
 setInterval(()=>{if(!document.hidden)calRefresh()},15*60e3);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)calRefresh()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){calApply();calRefresh()}});
 addEventListener('online',()=>calRefresh());
 
 /* ---------- header: today, menu, dialogs ---------- */
@@ -1006,7 +1036,7 @@ $('#week').addEventListener('click',()=>{
     snap();for(let w=0;w<60&&!added.length;w++){const d=new Date(st);d.setDate(st.getDate()+w*7);const R=doc.root.children;added=addWeek(doc.root,R.length?R[R.length-1]:null,d)}
   }
   if(!added.length)return;
-  lastId=added[added.length-1].id;render();save();
+  lastId=added[added.length-1].id;render();save();calApply();
   list.querySelector(`.row[data-id="${added[0].id}"]`)?.scrollIntoView({block:'start',behavior:'smooth'});
 });
 $('#today').addEventListener('click',()=>{
@@ -1083,7 +1113,7 @@ $('#menu').addEventListener('click',e=>{
 
 coarse.addEventListener?.('change',tbShow);
 render();
-initSync();
+initSync();setTimeout(calApply,800);
 }
 </script>
 
