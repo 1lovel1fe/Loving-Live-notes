@@ -1,4 +1,4 @@
-const V='lln-v24';
+const V='lln-v25';
 const SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 const LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL).then(()=>c.add(LIB).catch(()=>{}))));self.skipWaiting()});
@@ -8,6 +8,7 @@ self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url);
   if(e.request.method!=='GET'||u.hostname.endsWith('supabase.co'))return;
   if(e.request.mode==='navigate'||u.pathname.endsWith('.html')||u.pathname.endsWith('/')){
+    if(self.navigator&&self.navigator.onLine===false){e.respondWith(fromCache(e.request).then(c=>c||fetch(e.request)));return}
     // network first, but give up after 3 s (slow or no connection) and use the saved copy
     const net=fetch(e.request).then(r=>{if(r.ok){const c=r.clone();caches.open(V).then(x=>x.put(e.request,c))}return r});
     e.respondWith(Promise.race([net,new Promise(res=>setTimeout(res,3000))]).then(r=>r||fromCache(e.request).then(c=>c||net)).catch(()=>fromCache(e.request)));

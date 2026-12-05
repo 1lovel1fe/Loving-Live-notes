@@ -5,7 +5,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#16191d">
 <link rel="icon" href="icon-192.png?v=4"><link rel="apple-touch-icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
 <style>
 /* VOICE everyday tool, quiet like Logseq
    IDEA a paper outline notebook: bullets, guide lines, headings for days
@@ -214,7 +214,6 @@ body.selecting{-webkit-user-select:none;user-select:none}
 <input type="file" id="imgpick" accept="image/*" hidden>
 <div class="dlg" id="dlg" hidden><div class="card"><h2 id="dlgT"></h2><div id="dlgB"></div><div class="acts" id="dlgA"></div></div></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
 const KEY='outliner.v1';
@@ -355,7 +354,9 @@ function makeRef(){
 function startSync(){dbRef=makeRef();loadT=setTimeout(()=>stat('Offline, synchroniseert later'),10000);dbRef.onSnapshot(onRemote,()=>{clearTimeout(loadT);stat('Offline, synchroniseert later')})}
 async function initSync(){
   stat(dirty?'Niet gesynchroniseerd':'Op dit apparaat');
-  if(!window.supabase){stat('Offline · alleen op dit apparaat');return}
+  if(!window.supabase)await new Promise(res=>{const t=setTimeout(res,6000),sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';sc.onload=sc.onerror=()=>{clearTimeout(t);res()};document.head.append(sc)});
+  if(!window.supabase){stat('Offline · alleen op dit apparaat');if(!initSync.w){initSync.w=1;addEventListener('online',()=>{if(!sb)initSync()})}return}
+  if(sb)return;
   sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
   const {data:{session}}=await sb.auth.getSession();
   let k=null;try{k=localStorage.getItem('lln.key')}catch(e){}
