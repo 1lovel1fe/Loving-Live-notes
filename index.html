@@ -1121,5 +1121,5 @@ initSync();setTimeout(calApply,800);
 </script>
 
 
-<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}</script>
 </body></html>
