@@ -695,7 +695,7 @@ list.addEventListener('click',e=>{
   const row=e.target.closest('.row');if(!row)return;const id=row.dataset.id;
   if(e.target.closest('.fold')){toggleFold(id);return}
   if(e.target.closest('.ck')){const n=find(id).n;snap();n.done=e.target.checked;if(editId===id)editId=null;render();save();return}
-  if(sel&&sel.set&&coarse.matches){if(!suppressClick)toggleSel(id);return}
+  if(sel&&sel.set&&coarse.matches){if(!suppressClick&&!e.target.closest('.bul'))toggleSel(id);return}
   if(e.target.closest('.bul')||e.target.closest('textarea'))return;
   if(e.shiftKey&&(editId||sel)){const a=sel?sel.a:editId;selectBlocks(a,id);return}
   if(row.classList.contains('day')){
