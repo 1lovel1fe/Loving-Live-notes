@@ -1,4 +1,4 @@
-const V='lln-v13';
+const V='lln-v14';
 const SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 const LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL).then(()=>c.add(LIB).catch(()=>{}))));self.skipWaiting()});
@@ -13,5 +13,8 @@ self.addEventListener('fetch',e=>{
     e.respondWith(Promise.race([net,new Promise(res=>setTimeout(res,3000))]).then(r=>r||fromCache(e.request).then(c=>c||net)).catch(()=>fromCache(e.request)));
     return;
   }
-  e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(res=>{if(res.ok||res.type==='opaque'){const c=res.clone();caches.open(V).then(x=>x.put(e.request,c))}return res})));
+  // saved copy first; otherwise network, but never hang longer than 5 s
+  e.respondWith(caches.match(e.request,{ignoreSearch:u.origin===location.origin}).then(r=>r||Promise.race([
+    fetch(e.request).then(res=>{if(res.ok||res.type==='opaque'){const c=res.clone();caches.open(V).then(x=>x.put(e.request,c))}return res}),
+    new Promise(res=>setTimeout(()=>res(Response.error()),5000))]).catch(()=>Response.error())));
 });
