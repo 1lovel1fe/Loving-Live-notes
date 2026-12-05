@@ -613,7 +613,8 @@ ctx.addEventListener('click',e=>{
   }
 });
 addEventListener('keydown',e=>{if(e.key==='Escape')ctx.hidden=true});
-addEventListener('scroll',()=>{ctx.hidden=true},{passive:true});
+let ctxQuiet=0;
+addEventListener('scroll',()=>{if(Date.now()>ctxQuiet)ctx.hidden=true},{passive:true});
 
 /* ---------- keyboard while editing ---------- */
 function onKey(e){
@@ -803,7 +804,9 @@ tb.addEventListener('pointerup',e=>{
   if(a==='undo')return undo();
   if(a==='redo')return redo();
   if(a==='paste'){toolPaste(ta);return}
-  if(a==='menu'){const id=sel?sel.h:editId||lastId;if(!id||!find(id))return;openCtx(id,16,80);return}
+  if(a==='menu'){const id=sel?sel.h:editId||lastId;if(!id||!find(id))return;
+    const open=()=>{if(!find(id))return;ctxQuiet=Date.now()+800;openCtx(id,16,innerHeight);const tr=tb.hidden?null:tb.getBoundingClientRect(),h=ctx.getBoundingClientRect().height;ctx.style.top=Math.max(8,(tr?tr.top:innerHeight)-h-6)+'px'};
+    if(ta){ta.blur();ctxQuiet=Date.now()+1200;setTimeout(open,450)}else open();return}
   if(!ids.length)return;
   if(a==='cut'||a==='copy'){
     if(ta&&ta.selectionStart!==ta.selectionEnd){const t=ta.value.slice(ta.selectionStart,ta.selectionEnd);clipFresh=true;CLIP=JSON.stringify([B(t)]);try{localStorage.setItem('outliner.clip',CLIP)}catch(err){}try{navigator.clipboard?.writeText(t).catch(()=>{})}catch(err){}if(a==='cut'){snap();ta.setRangeText('',ta.selectionStart,ta.selectionEnd,'end');ta.dispatchEvent(new Event('input'))}return}
