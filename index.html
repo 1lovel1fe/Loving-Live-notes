@@ -104,7 +104,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .fold svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;transition:transform .15s}
 .fold.open svg{transform:rotate(90deg)}
 .kids{margin-left:15px;padding-left:12px;border-left:1px solid var(--line)}
-.blk.sel>.row,.blk.sel .row{background:var(--sel)}
+.blk.sel>.row,.blk.sel .row,.blk.sel .row:hover{background:var(--sel)!important}
 .tag{color:var(--acc)}
 body.selecting{-webkit-user-select:none;user-select:none}
 .txt b{font-weight:600}
@@ -198,7 +198,6 @@ body.selecting{-webkit-user-select:none;user-select:none}
   <button data-a="cut" aria-label="Knippen"><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="6" cy="6" r="2.5"/><path d="M8 7.5L20 18M8 16.5L20 6"/></svg></button>
   <button data-a="copy" aria-label="Kopiëren"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button>
   <button data-a="paste" aria-label="Plakken"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 12h6M9 16h4"/></svg></button>
-  <button data-a="img" aria-label="Afbeelding toevoegen"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></button>
   <button data-a="todo" aria-label="Taak"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg></button>
   <button data-a="bold" aria-label="Vet"><svg viewBox="0 0 24 24"><path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/></svg></button>
   <button data-a="nl" aria-label="Nieuwe regel in blok"><svg viewBox="0 0 24 24"><path d="M20 5v7a3 3 0 0 1-3 3H5M9 11l-4 4 4 4"/></svg></button>
@@ -562,7 +561,7 @@ let CLIP=null;try{CLIP=localStorage.getItem('outliner.clip')}catch(e){}
 const cloneNode=n=>({...n,id:uid(),children:n.children.map(cloneNode)});
 function cutIds(ids){const v=visible(),i=v.findIndex(b=>b.id===ids[0]);let k=i-1;while(k>=0&&ids.some(x=>isAnc(x,v[k].id)))k--;setClip(ids);removeIds(ids);lastId=k>=0?v[k].id:(visible()[0]?.id||null);stat(ids.length>1?ids.length+' regels geknipt':'Regel geknipt')}
 function toggleSel(id){if(!sel.set)sel.set=new Set(selIds());sel.set.has(id)?sel.set.delete(id):sel.set.add(id);if(!sel.set.size){clearSel();return}sel.h=id;lastId=id;paintSel();tbShow()}
-function setClip(ids){CLIP=JSON.stringify(ids.map(i=>find(i).n));try{localStorage.setItem('outliner.clip',CLIP)}catch(e){}try{navigator.clipboard?.writeText(toMd(JSON.parse(CLIP))).catch(()=>{})}catch(e){}stat(ids.length>1?ids.length+' regels op klembord':'Regel op klembord')}
+function setClip(ids){clipFresh=true;CLIP=JSON.stringify(ids.map(i=>find(i).n));try{localStorage.setItem('outliner.clip',CLIP)}catch(e){}try{navigator.clipboard?.writeText(toMd(JSON.parse(CLIP))).catch(()=>{})}catch(e){}stat(ids.length>1?ids.length+' regels op klembord':'Regel op klembord')}
 function pasteClip(after){
   if(!CLIP)return false;if(editId)unmount();const nodes=JSON.parse(CLIP).map(cloneNode);
   let tgt=after&&find(after)?after:null;
@@ -575,7 +574,7 @@ const NL={yellow:'Geel',red:'Rood',pink:'Roze',green:'Groen',blue:'Blauw',purple
 function openCtx(id,x,y){
   ctxIds=sel&&selIds().includes(id)?tops(selIds()):[id];
   const many=ctxIds.length>1?` (${ctxIds.length})`:'';
-  ctx.innerHTML=`<button data-x="cut">Knippen${many}</button><button data-x="copy">Kopiëren${many}</button><button data-x="del">Verwijderen${many}</button><button data-x="todo">Taak aan / af / uit</button><button data-x="moveday">Verplaatsen naar dag…</button><button data-x="select">Selecteren</button>${CLIP?'<button data-x="paste">Plakken eronder</button>':''}${ctxIds.length===1?'<button data-x="zoom">Inzoomen</button>':''}${ctxIds.some(i=>find(i)?.n.children.length)?'<button data-x="foldall">Alles eronder inklappen</button><button data-x="openall">Alles eronder uitklappen</button>':''}<div class="sw"><button data-col="" title="Geen kleur" aria-label="Geen kleur"></button>${COLORS.map(c=>`<button data-col="${c}" title="${NL[c]}" aria-label="${NL[c]}" style="background:var(--c-${c})"></button>`).join('')}</div>`;
+  ctx.innerHTML=`<button data-x="cut">Knippen${many}</button><button data-x="copy">Kopiëren${many}</button><button data-x="del">Verwijderen${many}</button><button data-x="todo">Taak aan / af / uit</button><button data-x="moveday">Verplaatsen naar dag…</button><button data-x="img">Afbeelding toevoegen…</button><button data-x="select">Selecteren</button>${CLIP?'<button data-x="paste">Plakken eronder</button>':''}${ctxIds.length===1?'<button data-x="zoom">Inzoomen</button>':''}${ctxIds.some(i=>find(i)?.n.children.length)?'<button data-x="foldall">Alles eronder inklappen</button><button data-x="openall">Alles eronder uitklappen</button>':''}<div class="sw"><button data-col="" title="Geen kleur" aria-label="Geen kleur"></button>${COLORS.map(c=>`<button data-col="${c}" title="${NL[c]}" aria-label="${NL[c]}" style="background:var(--c-${c})"></button>`).join('')}</div>`;
   ctx.hidden=false;const r=ctx.getBoundingClientRect();
   ctx.style.left=Math.max(8,Math.min(x,innerWidth-r.width-8))+'px';ctx.style.top=Math.max(8,Math.min(y,innerHeight-r.height-8))+'px';
 }
@@ -593,6 +592,7 @@ ctx.addEventListener('click',e=>{
   else if(x==='todo'){cycleDone(ids);render()}
   else if(x==='zoom')zoomTo(ids[0]);
   else if(x==='moveday')moveDayDialog(ids);
+  else if(x==='img'){imgAfter=ids[ids.length-1];$('#imgpick').click()}
   else if(x==='select'){if(coarse.matches){if(editId)unmount();sel={a:ids[0],h:ids[ids.length-1],set:new Set(ids)};lastId=sel.h;paintSel();tbShow();stat('Tik regels aan of uit · lang drukken = stoppen')}else selectBlocks(ids[0],ids[ids.length-1])}
   else if(x==='paste')pasteClip(ids[ids.length-1]);
   else if(x==='foldall'||x==='openall'){const c=x==='foldall';snap();const w=n=>{if(n.children.length)n.collapsed=c;n.children.forEach(w)};ids.forEach(id=>w(find(id).n));if(c&&editId&&ids.some(id=>id!==editId&&isAnc(id,editId)))editId=null;render();save()}
@@ -682,8 +682,8 @@ sink.addEventListener('keydown',e=>{
   if(k==='Backspace'||k==='Delete'){e.preventDefault();delSel();return}
   if(k.length===1)e.preventDefault();
 });
-sink.addEventListener('copy',e=>{if(!sel)return;e.preventDefault();CLIP=JSON.stringify(tops(selIds()).map(id=>find(id).n));e.clipboardData.setData('text/plain',toMd(tops(selIds()).map(id=>find(id).n)))});
-sink.addEventListener('cut',e=>{if(!sel)return;e.preventDefault();CLIP=JSON.stringify(tops(selIds()).map(id=>find(id).n));e.clipboardData.setData('text/plain',toMd(tops(selIds()).map(id=>find(id).n)));delSel()});
+sink.addEventListener('copy',e=>{if(!sel)return;e.preventDefault();clipFresh=true;CLIP=JSON.stringify(tops(selIds()).map(id=>find(id).n));e.clipboardData.setData('text/plain',toMd(tops(selIds()).map(id=>find(id).n)))});
+sink.addEventListener('cut',e=>{if(!sel)return;e.preventDefault();clipFresh=true;CLIP=JSON.stringify(tops(selIds()).map(id=>find(id).n));e.clipboardData.setData('text/plain',toMd(tops(selIds()).map(id=>find(id).n)));delSel()});
 sink.addEventListener('paste',e=>{if(!sel)return;e.preventDefault();
   {const im=[...(e.clipboardData.items||[])].find(i=>i.kind==='file'&&i.type.startsWith('image/'));if(im){const after=tops(selIds()).pop();imgAdd(im.getAsFile()).then(id=>{if(!id)return;const last=insertAfter(after,[B(`![afbeelding](img:${id})`)]);sel=null;render();save()});return}}
   const ids=tops(selIds()),last=insertAfter(ids[ids.length-1],parse(e.clipboardData.getData('text/plain')));sel=null;if(last){editId=last.id;render('end')}});
@@ -794,11 +794,10 @@ tb.addEventListener('pointerup',e=>{
   if(a==='undo')return undo();
   if(a==='redo')return redo();
   if(a==='paste'){toolPaste(ta);return}
-  if(a==='img'){$('#imgpick').click();return}
   if(a==='menu'){const id=sel?sel.h:editId||lastId;if(!id||!find(id))return;ta?.blur();openCtx(id,16,80);return}
   if(!ids.length)return;
   if(a==='cut'||a==='copy'){
-    if(ta&&ta.selectionStart!==ta.selectionEnd){const t=ta.value.slice(ta.selectionStart,ta.selectionEnd);CLIP=JSON.stringify([B(t)]);try{localStorage.setItem('outliner.clip',CLIP)}catch(err){}try{navigator.clipboard?.writeText(t).catch(()=>{})}catch(err){}if(a==='cut'){snap();ta.setRangeText('',ta.selectionStart,ta.selectionEnd,'end');ta.dispatchEvent(new Event('input'))}return}
+    if(ta&&ta.selectionStart!==ta.selectionEnd){const t=ta.value.slice(ta.selectionStart,ta.selectionEnd);clipFresh=true;CLIP=JSON.stringify([B(t)]);try{localStorage.setItem('outliner.clip',CLIP)}catch(err){}try{navigator.clipboard?.writeText(t).catch(()=>{})}catch(err){}if(a==='cut'){snap();ta.setRangeText('',ta.selectionStart,ta.selectionEnd,'end');ta.dispatchEvent(new Event('input'))}return}
     const tp=tops(ids);if(a==='cut'){ta?.blur();if(editId)unmount();cutIds(tp)}else setClip(tp);return;
   }
   if(a==='out'){outdent(ids);redraw()}
@@ -1059,6 +1058,8 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#lb').hidden){$('#lb').h
 addEventListener('online',()=>imgUpload());
 
 
+let imgAfter=null,clipFresh=false;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clipFresh=false});
 /* paste button + photo button (phone): Android clipboard first, app clipboard as fallback */
 function putImg(id,ta,after){
   const mk=`![afbeelding](img:${id})`;
@@ -1069,6 +1070,7 @@ function putImg(id,ta,after){
 async function toolPaste(ta){
   const after=sel?tops(selIds()).pop():editId||lastId;
   const own=()=>{if(!CLIP){stat('Niets om te plakken');return}ta?.blur();pasteClip(after)};
+  if(CLIP&&clipFresh){own();return}
   let items=null;try{if(navigator.clipboard&&navigator.clipboard.read)items=await navigator.clipboard.read()}catch(e){}
   let text=null;
   if(items){
@@ -1084,8 +1086,8 @@ async function toolPaste(ta){
 }
 $('#imgpick').addEventListener('change',async e=>{
   const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
-  const ta=list.querySelector('textarea.ed'),after=sel?tops(selIds()).pop():editId||lastId;
-  const id=await imgAdd(f);if(id)putImg(id,ta,after);
+  const after=imgAfter||(sel?tops(selIds()).pop():editId||lastId);imgAfter=null;
+  const id=await imgAdd(f);if(id)putImg(id,null,after);
 });
 
 /* ---------- move blocks to a chosen day ---------- */
