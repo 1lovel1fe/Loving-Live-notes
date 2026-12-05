@@ -25,7 +25,7 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;background:var
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:7}
 .crumbs{flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:2px;font-size:14px;color:var(--mut)}
 .crumbs button{border:0;background:none;color:var(--acc);font:inherit;padding:4px 6px;border-radius:6px;cursor:pointer;max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.stat{font-size:13px;color:var(--mut);white-space:nowrap}
+.stat{font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
 .btn{border:1px solid var(--line);background:none;color:var(--ink);font:500 14px/1 system-ui,sans-serif;padding:0 12px;height:36px;border-radius:8px;cursor:pointer}
 .icon{border:0;background:none;color:var(--ink);width:40px;height:40px;border-radius:8px;font-size:22px;cursor:pointer}
 .btn:hover,.icon:hover{background:var(--bar)}
