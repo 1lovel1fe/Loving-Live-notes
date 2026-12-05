@@ -909,7 +909,7 @@ async function calRefresh(force){
   }catch(e){
     console.warn('agenda',e);if(!force)return;
     let st=0,body='';try{if(e.context&&e.context.status){st=e.context.status;body=(await e.context.text()).slice(0,120)}}catch(x){}
-    const why=st===404||e.name==='FunctionsFetchError'||e.name==='FunctionsRelayError'?'functie "ical" niet gevonden in Supabase':st===401?(/jwt/i.test(body)?'zet "Verify JWT" uit bij de functie':'niet ingelogd'):st===400?'deze link wordt niet geaccepteerd':st===502?'Proton gaf een fout, klopt de link nog?':st?`fout ${st}: ${body}`:(e.message||String(e));
+    const why=st===404?'functie "ical" niet gevonden in Supabase':e.name==='FunctionsFetchError'?'functie niet bereikbaar ('+((e.context&&e.context.message)||e.message)+')':e.name==='FunctionsRelayError'?'Supabase-relay fout ('+e.message+')':st===401?(/jwt/i.test(body)?'zet "Verify JWT" uit bij de functie':'niet ingelogd'):st===400?'deze link wordt niet geaccepteerd':st===502?'Proton gaf een fout, klopt de link nog?':st?`fout ${st}: ${body}`:(e.message||String(e));
     noteUntil=0;stat('Agenda ophalen lukt niet: '+why);noteUntil=Date.now()+25000;
   }
   finally{calBusy=false}
