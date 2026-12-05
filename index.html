@@ -491,8 +491,9 @@ function move(ids,dir){
   const p=fs[0].p,idx=fs.map(f=>f.i),ok=fs.every(f=>f.p===p)&&idx.every((x,k)=>!k||x===idx[k-1]+1);
   const grp=ok?fs:[fs[0]],a=grp[0].i,b=grp[grp.length-1].i,r=rootNode();
   snap();typing=false;const nodes=p.children.splice(a,b-a+1);
-  if(dir<0){if(a>0)p.children.splice(a-1,0,...nodes);else if(p.id!==r.id){const g=find(p.id);g.p.children.splice(g.i,0,...nodes)}else p.children.splice(a,0,...nodes)}
-  else{if(a<p.children.length)p.children.splice(a+1,0,...nodes);else if(p.id!==r.id){const g=find(p.id);g.p.children.splice(g.i+1,0,...nodes)}else p.children.splice(a,0,...nodes)}
+  // at the edge of a parent: keep the same level and go into the previous / next parent
+  if(dir<0){if(a>0)p.children.splice(a-1,0,...nodes);else if(p.id!==r.id){const g=find(p.id),u=g.p.children[g.i-1];if(u){u.children.push(...nodes);u.collapsed=false}else g.p.children.splice(g.i,0,...nodes)}else p.children.splice(a,0,...nodes)}
+  else{if(a<p.children.length)p.children.splice(a+1,0,...nodes);else if(p.id!==r.id){const g=find(p.id),u=g.p.children[g.i+1];if(u){u.children.unshift(...nodes);u.collapsed=false}else g.p.children.splice(g.i+1,0,...nodes)}else p.children.splice(a,0,...nodes)}
   save();
 }
 function cycleDone(ids){snap();typing=false;const f=find(ids[0]).n,next=f.done===null?false:f.done===false?true:null;for(const id of ids)find(id).n.done=next;save()}
