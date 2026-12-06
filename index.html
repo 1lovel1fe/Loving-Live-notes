@@ -767,8 +767,10 @@ list.addEventListener('pointermove',e=>{
   if(!drag.on){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;clearTimeout(drag.lp);drag.on=true;const si=selIds();drag.ids=sel&&si.includes(drag.id)?tops(si):[drag.id];ghost.textContent=drag.ids.length>1?drag.ids.length+' regels':plainText(find(drag.id).n.text)||'(leeg)';ghost.hidden=false}
   ghost.style.transform=`translate(${e.clientX+14}px,${e.clientY+10}px)`;
   if(e.clientY<80)scrollBy(0,-14);else if(e.clientY>innerHeight-80)scrollBy(0,14);
-  const row=document.elementFromPoint(e.clientX,e.clientY)?.closest('#list .row');
-  if(!row||drag.ids.some(i=>isAnc(i,row.dataset.id))){drop.hidden=true;drag.target=null;return}
+  let row=document.elementFromPoint(e.clientX,e.clientY)?.closest('#list .row');
+  if(!row){let best=null,bd=1e9;for(const r of list.querySelectorAll('.row')){const b=r.getBoundingClientRect();if(!b.height)continue;const d=e.clientY<b.top?b.top-e.clientY:e.clientY>b.bottom?e.clientY-b.bottom:0;if(d<bd){bd=d;best=r}}row=best}
+  if(!row)return; // keep the last spot
+  if(drag.ids.some(i=>i===row.dataset.id||isAnc(i,row.dataset.id))){drop.hidden=true;drag.target=null;return}
   const r=row.getBoundingClientRect(),tx=(row.querySelector('.txt,.ed')||row).getBoundingClientRect().left;
   let pos=e.clientY<r.top+r.height/2?'before':'after';
   if(pos==='after'){const t=find(row.dataset.id).n;if(e.clientX>tx+28||(t.children.length&&!t.collapsed))pos='child'}
@@ -776,7 +778,9 @@ list.addEventListener('pointermove',e=>{
   const left=pos==='child'?tx+24:tx;drop.hidden=false;drop.style.left=left+'px';drop.style.width=Math.max(40,r.right-left)+'px';drop.style.top=((pos==='before'?r.top:r.bottom)-1)+'px';
 });
 function endDrag(){if(drag)clearTimeout(drag.lp);ghost.hidden=true;drop.hidden=true;drag=null}
-list.addEventListener('pointerup',()=>{
+list.addEventListener('pointercancel',()=>{if(drag&&drag.on&&drag.target)finishDrag();else endDrag()});
+list.addEventListener('pointerup',()=>finishDrag());
+function finishDrag(){
   if(!drag)return;const d=drag;endDrag();
   if(!d.on&&sel){if(coarse.matches)toggleSel(d.id);else{sel.h=d.id;lastId=d.id;paintSel();tbShow()}return}
   if(!d.on){const n=find(d.id)?.n;if(n&&(n.children.length||isToggle(n.text))){lastId=d.id;dayClick(d.id)}else zoomTo(d.id);return}
@@ -787,7 +791,7 @@ list.addEventListener('pointerup',()=>{
   if(d.target.pos==='child'){t.n.children.unshift(...nodes);t.n.collapsed=false}else t.p.children.splice(t.i+(d.target.pos==='after'?1:0),0,...nodes);
   if(nodes.length>1){render();sel={a:nodes[0].id,h:nodes[nodes.length-1].id};paintSel();if(!coarse.matches)focusSink();tbShow()}else render();
   save();
-});
+}
 list.addEventListener('pointercancel',endDrag);
 
 /* ---------- phone tool bar ---------- */
