@@ -178,7 +178,6 @@ body.selecting{-webkit-user-select:none;user-select:none}
       <button data-m="copy">Alles kopiëren (Logseq-formaat)</button>
       <button data-m="import">Plakken uit Logseq…</button>
       <button data-m="keys">Sneltoetsen</button>
-      <button data-m="calnow">Agenda nu bijwerken</button>
       <button data-m="cal">Agenda koppelen…</button>
       <button data-m="soft">Zachte stijl aan / uit</button>
       <button data-m="sync">Synchronisatie / inloggen…</button>
@@ -1262,7 +1261,6 @@ $('#menu').addEventListener('click',e=>{
   if(m==='soft'){const on=document.documentElement.classList.toggle('soft');try{localStorage.setItem('outliner.soft',on?'1':'0')}catch(e){}stat(on?'Zachte stijl aan':'Zachte stijl uit')}
   if(m==='search')openSearch();
   if(m==='cal')calDialog();
-  if(m==='calnow'){if(!calUrl())calDialog();else{stat('Agenda ophalen…');calRefresh(true)}}
   if(m==='sync'){if(userId)dialog('Synchronisatie','<p>Je bent ingelogd en je notities worden versleuteld gesynchroniseerd.</p>',[['Uitloggen',()=>{sb.auth.signOut();try{localStorage.removeItem('lln.key')}catch(e){}location.reload()}]]);else showLogin()}
   if(m==='fold')setAll(true);
   if(m==='open')setAll(false);
