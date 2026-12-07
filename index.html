@@ -983,7 +983,6 @@ let calFresh=false;
 /* turn agenda events into real blocks under their day (move, nest, insert freely) */
 function calApply(){
   if(!CAL||(!calFresh&&!Object.keys(CAL).length))return;
-  if(editId||sel){clearTimeout(calApply.t);calApply.t=setTimeout(calApply,4000);return} // try again when you're done typing
   mapDays();
   const dayFor=new Map();
   for(const[id,k]of DAYKEY)if(Array.isArray(k)){for(const x of k)if(!dayFor.has(x)||k.length===1)dayFor.set(x,id)}
@@ -1013,7 +1012,7 @@ function calApply(){
     }
   }
   const arr=[...seen];if(arr.length>3000)arr.splice(0,arr.length-3000);
-  if(ch||arr.length!==(doc.calSeen||[]).length){doc.calSeen=arr;if(ch)snap();render();save()}
+  if(ch||arr.length!==(doc.calSeen||[]).length){doc.calSeen=arr;if(ch)snap();const ta=list.querySelector('textarea.ed');render(ta?ta.selectionStart:undefined);save()}
 }
 function calDialog(){
   const url=calUrl();
