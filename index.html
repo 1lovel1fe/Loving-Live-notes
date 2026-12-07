@@ -792,7 +792,10 @@ function finishDrag(){
   for(const i of d.ids){const f=find(i);f.p.children.splice(f.i,1)}
   const t=find(d.target.id);
   if(d.target.pos==='child'){t.n.children.unshift(...nodes);t.n.collapsed=false}else t.p.children.splice(t.i+(d.target.pos==='after'?1:0),0,...nodes);
-  if(nodes.length>1){render();sel={a:nodes[0].id,h:nodes[nodes.length-1].id};paintSel();if(!coarse.matches)focusSink();tbShow()}else render();
+  const wasEdit=editId&&find(editId)?editId:null;
+  if(nodes.length>1){if(editId)unmount();render();sel={a:nodes[0].id,h:nodes[nodes.length-1].id};paintSel();if(!coarse.matches)focusSink();tbShow()}
+  else if(wasEdit&&wasEdit!==nodes[0].id){unmount();render();lastId=nodes[0].id;startEdit(nodes[0].id,'end')} // keep typing at the line you dragged
+  else{lastId=nodes[0].id;render()}
   save();
 }
 list.addEventListener('pointercancel',endDrag);
