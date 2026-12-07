@@ -178,6 +178,7 @@ body.selecting{-webkit-user-select:none;user-select:none}
       <button data-m="copy">Alles kopiëren (Logseq-formaat)</button>
       <button data-m="import">Plakken uit Logseq…</button>
       <button data-m="keys">Sneltoetsen</button>
+      <button data-m="calnow">Agenda nu bijwerken</button>
       <button data-m="cal">Agenda koppelen…</button>
       <button data-m="soft">Zachte stijl aan / uit</button>
       <button data-m="sync">Synchronisatie / inloggen…</button>
@@ -981,7 +982,8 @@ function calInsert(day,node){
 let calFresh=false;
 /* turn agenda events into real blocks under their day (move, nest, insert freely) */
 function calApply(){
-  if(editId||sel||!CAL||(!calFresh&&!Object.keys(CAL).length))return;
+  if(!CAL||(!calFresh&&!Object.keys(CAL).length))return;
+  if(editId||sel){clearTimeout(calApply.t);calApply.t=setTimeout(calApply,4000);return} // try again when you're done typing
   mapDays();
   const dayFor=new Map();
   for(const[id,k]of DAYKEY)if(Array.isArray(k)){for(const x of k)if(!dayFor.has(x)||k.length===1)dayFor.set(x,id)}
@@ -1254,6 +1256,7 @@ $('#menu').addEventListener('click',e=>{
   if(m==='soft'){const on=document.documentElement.classList.toggle('soft');try{localStorage.setItem('outliner.soft',on?'1':'0')}catch(e){}stat(on?'Zachte stijl aan':'Zachte stijl uit')}
   if(m==='search')openSearch();
   if(m==='cal')calDialog();
+  if(m==='calnow'){if(!calUrl())calDialog();else{stat('Agenda ophalen…');calRefresh(true)}}
   if(m==='sync'){if(userId)dialog('Synchronisatie','<p>Je bent ingelogd en je notities worden versleuteld gesynchroniseerd.</p>',[['Uitloggen',()=>{sb.auth.signOut();try{localStorage.removeItem('lln.key')}catch(e){}location.reload()}]]);else showLogin()}
   if(m==='fold')setAll(true);
   if(m==='open')setAll(false);
