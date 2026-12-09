@@ -511,7 +511,11 @@ function backspace(id){
   const f=find(id),n=f.n,prev=nb(id,-1);if(!prev)return;
   snap();typing=false;
   if(n.text===''&&!n.children.length){f.p.children.splice(f.i,1);editId=prev.id;render('end');save();return}
-  const pl=prev.text.length;prev.text+=n.text;f.p.children.splice(f.i,1,...n.children);editId=prev.id;render(pl);save();
+  if(!prev.text.trim()&&!prev.children.length){const g=find(prev.id);g.p.children.splice(g.i,1);editId=id;render(0);save();return} // empty line above: this line (with its sub-items) moves up
+  const pl=prev.text.length;prev.text+=n.text;
+  if(f.p===prev)f.p.children.splice(f.i,1,...n.children);
+  else{f.p.children.splice(f.i,1);prev.children.push(...n.children);if(n.children.length)prev.collapsed=false} // sub-items stay sub-items
+  editId=prev.id;render(pl);save();
 }
 function toggleFold(id){const n=find(id).n;snap();n.collapsed=!n.collapsed;if(editId&&n.collapsed&&isAnc(id,editId)&&editId!==id)editId=null;render();save()}
 
