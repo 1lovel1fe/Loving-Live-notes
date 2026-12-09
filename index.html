@@ -362,7 +362,7 @@ async function initSync(){
   let k=null;try{k=localStorage.getItem('lln.key')}catch(e){}
   if(!session||!k){stat('Niet ingelogd · ⋯ → Synchronisatie');return}
   userId=session.user.id;cryptoKey=await crypto.subtle.importKey('raw',fromB64(k),'AES-GCM',true,['encrypt','decrypt']);
-  startSync();calRefresh();imgUpload();
+  startSync();calRefresh();imgUpload();setTimeout(imgGC,60e3);
 }
 function showLogin(){
   if(!sb){dialog('Synchronisatie','<p>Er is nu geen internet. Log in zodra je weer online bent; je notities blijven tot die tijd op dit apparaat.</p>',[]);return}
@@ -1045,6 +1045,23 @@ const idbGet=async k=>{const d=await idb();return new Promise(r=>{const q=d.tran
 const idbPut=async(k,v)=>{const d=await idb();return new Promise(r=>{const t=d.transaction('img','readwrite');t.objectStore('img').put(v,k);t.oncomplete=()=>r(true);t.onerror=()=>r(false)})};
 const idbAll=async()=>{const d=await idb();return new Promise(r=>{const out=[],q=d.transaction('img').objectStore('img').openCursor();q.onsuccess=()=>{const c=q.result;if(c){out.push([c.key,c.value]);c.continue()}else r(out)};q.onerror=()=>r(out)})};
 const imgURL=new Map();
+const idbDel=async k=>{const d=await idb();return new Promise(r=>{const t=d.transaction('img','readwrite');t.objectStore('img').delete(k);t.oncomplete=()=>r(true);t.onerror=()=>r(false)})};
+/* clean up: images no longer in your notes (or undo history) are removed from Supabase after a day */
+async function imgGC(){
+  try{
+    if(!sb||!userId||!navigator.onLine||dirty)return;
+    let last=0;try{last=+localStorage.getItem('lln.imggc')||0}catch(e){}if(Date.now()-last<3600e3)return;
+    let und='';try{und=localStorage.getItem('outliner.undo')||''}catch(e){}
+    const refs=new Set([...(JSON.stringify(doc)+und+(CLIP||'')).matchAll(/img:([a-z0-9]+)/g)].map(m=>m[1]));
+    const {data,error}=await sb.from('images').select('id,created_at');if(error||!data)return;
+    const old=Date.now()-864e5,del=data.filter(r=>!refs.has(r.id)&&Date.parse(r.created_at)<old).map(r=>r.id);
+    if(del.length){const {error:e2}=await sb.from('images').delete().in('id',del);if(e2)return}
+    const onServer=new Set(data.map(r=>r.id));
+    for(const[k,v]of await idbAll())if(!refs.has(k)&&v.up&&(del.includes(k)||!onServer.has(k))){await idbDel(k);imgURL.delete(k)}
+    try{localStorage.setItem('lln.imggc',String(Date.now()))}catch(e){}
+  }catch(e){console.warn('imggc',e)}
+}
+setInterval(()=>{if(!document.hidden)imgGC()},20*60e3);
 async function imgAdd(file){
   try{
     stat('Afbeelding verwerken…');
