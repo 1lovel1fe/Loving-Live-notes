@@ -667,6 +667,14 @@ function expandSel(){
   else return;
   lastId=sel.h;paintSel();
 }
+/* Cmd/Ctrl+click: pick single lines (handled on press, before the editor reacts) */
+list.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='mouse'||e.button!==0||!(e.metaKey||e.ctrlKey)||e.target.closest('a,.fold,.ck'))return;
+  const row=e.target.closest('.row');if(!row)return;e.preventDefault();e.stopImmediatePropagation();
+  const id=row.dataset.id,start=sel?null:editId||null;if(editId)unmount();
+  if(!sel)sel={a:start||id,h:id,set:new Set(start&&start!==id?[start]:[])};
+  toggleSel(id);if(sel)focusSink();
+},true);
 /* drag with the mouse across rows to select blocks */
 let ms=null,msClick=false;
 list.addEventListener('pointerdown',e=>{
@@ -719,6 +727,7 @@ list.addEventListener('click',e=>{
   if(e.target.closest('.fold')){toggleFold(id);return}
   if(e.target.closest('.ck')){const n=find(id).n;snap();n.done=e.target.checked;if(editId===id)editId=null;render();save();return}
   if(sel&&sel.set&&coarse.matches){if(!suppressClick&&!e.target.closest('.bul'))toggleSel(id);return}
+  if(e.metaKey||e.ctrlKey){e.preventDefault();return}
   if(e.target.closest('.bul')||e.target.closest('textarea'))return;
   if(e.shiftKey&&(editId||sel)){const a=sel?sel.a:editId;selectBlocks(a,id);return}
   if(row.classList.contains('day')){
