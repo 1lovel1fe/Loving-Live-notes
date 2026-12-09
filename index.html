@@ -639,7 +639,12 @@ function onKey(e){
   if(k==='ArrowDown'&&!e.shiftKey&&s===en&&!v.slice(s).includes('\n')){const p=nb(id,1);if(p){e.preventDefault();startEdit(p.id,0)}return}
   if(e.shiftKey&&(k==='ArrowUp'||k==='ArrowDown')&&s===en&&(k==='ArrowUp'?s===0:s===v.length)){e.preventDefault();selectBlocks(id,(nb(id,k==='ArrowUp'?-1:1)||n).id);return}
   if(k==='Backspace'&&s===0&&en===0){e.preventDefault();backspace(id);return}
-  if(k==='Delete'&&s===en&&s===v.length){const nx=nb(id,1);if(nx){e.preventDefault();const g=find(nx.id);snap();typing=false;n.text=v+nx.text;g.p.children.splice(g.i,1,...nx.children);render(v.length);save()}}
+  if(k==='Delete'&&s===en&&s===v.length){const nx=nb(id,1);if(nx){e.preventDefault();const g=find(nx.id);snap();typing=false;
+    if(!v.trim()&&!n.children.length){const f=find(id);f.p.children.splice(f.i,1);editId=null;render();startEdit(nx.id,0);save();return} // empty line: the line below just moves up, children and all
+    n.text=v+nx.text;
+    if(g.p===n)g.p.children.splice(g.i,1,...nx.children);
+    else{g.p.children.splice(g.i,1);n.children.push(...nx.children);if(nx.children.length)n.collapsed=false} // its sub-items stay sub-items
+    render(v.length);save()}}
 }
 
 /* ---------- block selection ---------- */
