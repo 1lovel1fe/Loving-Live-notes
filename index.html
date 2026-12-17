@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="nl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Loving Live notes</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#16191d">
@@ -146,6 +146,7 @@ body.selecting{-webkit-user-select:none;user-select:none}
 .row.conflict{background:var(--c-yellow)!important}
 .cf{flex:none;align-self:center;font-size:12px;color:var(--mut);margin-left:8px;white-space:nowrap}
 #stat{cursor:pointer}
+html,body,button,#tb,#list,.row{touch-action:manipulation} /* no double-tap zoom */
 .thumb{height:calc(var(--lh,1.55em) - 4px);max-width:9em;object-fit:cover;vertical-align:middle;border-radius:4px;border:1px solid var(--line);cursor:zoom-in;margin:0 2px;background:var(--bar)}
 #lb{position:fixed;inset:0;z-index:50;background:rgb(0 0 0/.85);display:grid;place-items:center;padding:16px;cursor:zoom-out}
 #lb img{max-width:100%;max-height:100%;border-radius:6px;box-shadow:0 10px 40px rgb(0 0 0/.5)}
