@@ -421,6 +421,7 @@ function findToday(){
   walk(doc.root);return out;
 }
 function render(pos){
+  if(numFix&&typeof pos==='number'&&numFix.id===editId)pos=Math.max(0,pos+numFix.d);
   {const w=n=>{for(const c of n.children){if(c.conflict&&!find(c.conflict))delete c.conflict;w(c)}};w(doc.root)}
   const r=rootNode();TODAY=findToday();
   if(!r.children.length)r.children.push(B(''));
@@ -566,7 +567,7 @@ function onPaste(e){
     e.preventDefault();snap();typing=false;const a=ta.selectionStart,b=ta.selectionEnd;
     ta.setRangeText(`[${ta.value.slice(a,b)}](${t.trim()})`,a,b,'end');ta.dispatchEvent(new Event('input'));return;
   }if(!t||!(t.includes('\n')||/^\s*- /.test(t)))return;
-  e.preventDefault();const pn=parse(t),last=insertAfter(editId,pn);numberPasted(pn);renumAll();if(last){editId=last.id;render('end')}
+  e.preventDefault();const pn=parse(t),last=insertAfter(editId,pn);numberPasted(pn);renumAll(parentsOf(pn.map(x=>x.id)));if(last){editId=last.id;render('end')}
 }
 
 function bold(ta){
@@ -728,7 +729,7 @@ sink.addEventListener('copy',e=>{if(!sel)return;e.preventDefault();clipFresh=tru
 sink.addEventListener('cut',e=>{if(!sel)return;e.preventDefault();clipFresh=true;CLIP=JSON.stringify(tops(selIds()).map(id=>find(id).n));e.clipboardData.setData('text/plain',toMd(tops(selIds()).map(id=>find(id).n)));delSel()});
 sink.addEventListener('paste',e=>{if(!sel)return;e.preventDefault();
   {const im=[...(e.clipboardData.items||[])].find(i=>i.kind==='file'&&i.type.startsWith('image/'));if(im){const after=tops(selIds()).pop();imgAdd(im.getAsFile()).then(id=>{if(!id)return;const last=insertAfter(after,[B(`![afbeelding](img:${id})`)]);sel=null;render();save()});return}}
-  const ids=tops(selIds()),pn=parse(e.clipboardData.getData('text/plain')),last=insertAfter(ids[ids.length-1],pn);numberPasted(pn);renumAll();sel=null;if(last){editId=last.id;render('end')}save()});
+  const ids=tops(selIds()),pn=parse(e.clipboardData.getData('text/plain')),last=insertAfter(ids[ids.length-1],pn);numberPasted(pn);renumAll(parentsOf(pn.map(x=>x.id)));sel=null;if(last){editId=last.id;render('end')}save()});
 
 /* ---------- clicks ---------- */
 list.addEventListener('click',e=>{
@@ -1166,7 +1167,7 @@ async function toolPaste(ta){
   if(ta&&document.contains(ta)&&!text.includes('\n')){snap();typing=false;ta.setRangeText(text,ta.selectionStart,ta.selectionEnd,'end');ta.dispatchEvent(new Event('input'));return}
   const nodes=parse(text);if(!nodes.length){own();return}
   let tg=after&&find(after)?after:null;if(!tg){const v=visible();tg=v.length?v[v.length-1].id:null}if(!tg)return;
-  if(editId)unmount();insertAfter(tg,nodes);numberPasted(nodes);renumAll();render();save();
+  if(editId)unmount();insertAfter(tg,nodes);numberPasted(nodes);renumAll(parentsOf(nodes.map(x=>x.id)));render();save();
 }
 $('#imgpick').addEventListener('change',async e=>{
   const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
@@ -1341,32 +1342,45 @@ function numberPasted(nodes){
   }
 }
 /* numbered lists stay in order after Tab, Shift+Tab, moving, pasting and deleting */
-function renumAll(){
+function renumAll(parents){
+  // only the lists you just changed are put in order; numbers you set yourself elsewhere stay as they are
   let ch=false;
   const set=(c,m,parts)=>{const t=numFmt({...m,parts})+c.text.slice(m.len);if(t!==c.text){c.text=t;ch=true}};
-  const walk=p=>{
-    const pn=p===doc.root?null:numOf(p.text);let run=null,k=0,kc=0;
+  const fixPrefix=p=>{const pn=numOf(p.text);for(const c of p.children){const m=numOf(c.text);
+    if(pn&&m&&m.parts.length===pn.parts.length+1&&m.tail!==')'&&m.parts.slice(0,-1).join('.')!==pn.parts.join('.'))set(c,m,[...pn.parts,m.parts[m.parts.length-1]]);fixPrefix(c)}};
+  const list1=p=>{
+    const pn=p===doc.root?null:numOf(p.text);let run=null,k=0;
     for(const c of p.children){
-      const m=numOf(c.text);
-      if(!m)run=null;
-      else if(pn&&m.parts.length===pn.parts.length+1&&m.tail!==')'){kc++;set(c,m,[...pn.parts,kc]);run=null} // 5.2 → 5.2.1, 5.2.2 …
+      let m=numOf(c.text);
+      if(!m){run=null;fixPrefix(c);continue}
+      if(pn&&m.parts.length===pn.parts.length+1&&m.tail!==')'){ // under a numbered parent: 5.2 → 5.2.1, 5.2.2 …
+        const own=m.parts.slice(0,-1).join('.')===pn.parts.join('.')&&m.parts[m.parts.length-1]!==999;
+        k=run?k+1:own?m.parts[m.parts.length-1]:1;set(c,m,[...pn.parts,k]);run={...m,parts:[...pn.parts,k]};
+      }
       else if(run&&sameList(m,run)){k++;set(c,m,[...run.parts.slice(0,-1),k])}
       else{run=m;k=m.parts[m.parts.length-1]}
-      walk(c);
+      fixPrefix(c);
     }
   };
-  walk(doc.root);return ch;
+  for(const p of new Set((parents||[doc.root]).filter(Boolean)))list1(p);
+  return ch;
 }
-const numWrap=f=>function(...a){
+const parentsOf=ids=>ids.map(id=>find(id)?.p).filter(Boolean);
+var numFix=null; // keeps the cursor behind the number when the number gets longer or shorter
+const numWrap=(f,idsOf)=>function(...a){
+  const ta=list.querySelector('textarea.ed'),eid=editId,before=eid?(numOf(find(eid)?.n.text||'')?.len||0):0;
+  const ids=idsOf?idsOf(a):[],pre=parentsOf(ids);
   const r=f.apply(this,a);
-  if(renumAll()){const ta=list.querySelector('textarea.ed');render(ta?ta.selectionStart:undefined);save()}
+  const ch=renumAll([...pre,...parentsOf(ids)]);
+  if(eid&&find(eid)){const d=(numOf(find(eid).n.text)?.len||0)-before;if(d){numFix={id:eid,d};setTimeout(()=>numFix=null,0)}}
+  if(ch){render(ta&&editId?ta.selectionStart:undefined);save()}
   return r;
 };
 {const _in=indent;indent=function(ids){_in(ids);for(const id of tops(ids)){const f=find(id);if(!f)continue;const pn=numOf(f.p.text),m=numOf(f.n.text);
   if(pn&&m&&m.parts.length===pn.parts.length&&m.tail!==')')f.n.text=numFmt({...m,parts:[...pn.parts,999]})+f.n.text.slice(m.len)}}}
 {const _out=outdent;outdent=function(ids){_out(ids);for(const id of tops(ids)){const f=find(id);if(!f||f.i<1)continue;const op=f.p.children[f.i-1],opn=numOf(op.text),m=numOf(f.n.text);
   if(opn&&m&&m.parts.length===opn.parts.length+1)f.n.text=numFmt({...m,tail:opn.tail,parts:[...opn.parts.slice(0,-1),opn.parts[opn.parts.length-1]+1]})+f.n.text.slice(m.len)}}}
-indent=numWrap(indent);outdent=numWrap(outdent);move=numWrap(move);delSel=numWrap(delSel);pasteClip=numWrap(pasteClip);backspace=numWrap(backspace);finishDrag=numWrap(finishDrag);
+indent=numWrap(indent,a=>a[0]);outdent=numWrap(outdent,a=>a[0]);move=numWrap(move,a=>a[0]);delSel=numWrap(delSel,()=>sel?selIds():[]);pasteClip=numWrap(pasteClip,a=>[a[0]||lastId]);backspace=numWrap(backspace,a=>[a[0]]);finishDrag=numWrap(finishDrag,()=>drag?drag.ids:[]);
 
 initSync();setTimeout(calApply,800);
 }
