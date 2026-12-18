@@ -502,22 +502,22 @@ function split(ta){
   const id=editId,f=find(id),n=f.n,s=ta.selectionStart,e=ta.selectionEnd,v=ta.value;
   snap();typing=false;const nw=B('',[],{done:n.done===null?null:false});
   if(s===0&&e===0&&v.length){f.p.children.splice(f.i,0,nw);render(0);save();return}
-  const num=/^(\d{1,3})([.)]) /.exec(v);
-  if(num&&s>=num[0].length){ // numbered list: continue the numbering
-    if(!v.slice(num[0].length).trim()){n.text='';const pv=f.p.children[f.i-1],pm=pv&&/^(\d{1,3})([.)]) /.exec(pv.text);renumberAt(f.p,f.i+1,pm?+pm[1]:0,num[2]);render(0);save();return} // empty item + Enter: stop the list; items below continue the list above
-    n.text=v.slice(0,s);const pre=`${+num[1]+1}${num[2]} `;nw.text=pre+v.slice(e).replace(/^\s+/,'');
-    f.p.children.splice(f.i+1,0,nw);renumber(f.p,f.i+1);editId=nw.id;render(pre.length);save();return;
+  const num=numOf(v);
+  if(num&&s>=num.len){ // numbered list (1. / 1) / 5.1 / 5.13.1): continue the numbering
+    if(!v.slice(num.len).trim()){n.text='';const pv=numOf(f.p.children[f.i-1]?.text||'');renumberAt(f.p,f.i+1,num,pv&&sameList(pv,num)?pv.parts[pv.parts.length-1]:0);render(0);save();return} // empty item + Enter: stop the list
+    n.text=v.slice(0,s);const nx={...num,parts:[...num.parts.slice(0,-1),num.parts[num.parts.length-1]+1]},pre=numFmt(nx);nw.text=pre+v.slice(e).replace(/^\s+/,'');
+    f.p.children.splice(f.i+1,0,nw);renumberAt(f.p,f.i+2,nx,nx.parts[nx.parts.length-1]);editId=nw.id;render(pre.length);save();return;
   }
   n.text=v.slice(0,s);nw.text=v.slice(e);
   if(n.children.length&&!n.collapsed)n.children.unshift(nw);else f.p.children.splice(f.i+1,0,nw);
   editId=nw.id;render(0);save();
 }
-/* keep the numbers after an inserted item in order (1. 2. 3. …), stop at the first unnumbered line */
-function renumberAt(p,j,k,sep){for(;j<p.children.length;j++){const c=p.children[j],m=/^(\d{1,3})([.)]) /.exec(c.text);if(!m||m[2]!==sep)break;k++;if(+m[1]!==k)c.text=k+m[2]+' '+c.text.slice(m[0].length)}}
-function renumber(p,i){
-  const m0=/^(\d{1,3})([.)]) /.exec(p.children[i].text);if(!m0)return;let k=+m0[1];
-  for(let j=i+1;j<p.children.length;j++){const c=p.children[j],m=/^(\d{1,3})([.)]) /.exec(c.text);if(!m||m[2]!==m0[2])break;k++;if(+m[1]!==k)c.text=k+m[2]+' '+c.text.slice(m[0].length)}
-}
+/* numbered lists: "1. ", "1) ", "5.1 ", "5.13.1 " */
+function numOf(t){const m=/^(\d{1,3}(?:\.\d{1,3})+\.?|\d{1,3}[.)])[ \t]/.exec(t||'');if(!m)return null;const tok=m[1],tail=/[.)]$/.test(tok)&&(tok.endsWith(')')||!/\.\d/.test(tok)||tok.endsWith('.'))?tok.slice(-1):'';const body=tail?tok.slice(0,-1):tok;return{parts:body.split('.').map(Number),tail,len:m[0].length}}
+const numFmt=n=>n.parts.join('.')+n.tail+' ';
+const sameList=(a,b)=>a.parts.length===b.parts.length&&a.tail===b.tail&&a.parts.slice(0,-1).join('.')===b.parts.slice(0,-1).join('.');
+/* keep the numbers after an item in order; stops at the first line that isn't part of the same list */
+function renumberAt(p,j,ref,k){for(;j<p.children.length;j++){const c=p.children[j],m=numOf(c.text);if(!m||!sameList(m,ref))break;k++;if(m.parts[m.parts.length-1]!==k){m.parts[m.parts.length-1]=k;c.text=numFmt(m)+c.text.slice(m.len)}}}
 function backspace(id){
   const f=find(id),n=f.n,prev=nb(id,-1);if(!prev)return;
   snap();typing=false;
