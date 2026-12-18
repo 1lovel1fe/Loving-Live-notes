@@ -1331,6 +1331,35 @@ $('#menu').addEventListener('click',e=>{
 
 coarse.addEventListener?.('change',tbShow);
 render();
+
+/* numbered lists stay in order after Tab, Shift+Tab, moving, pasting and deleting */
+function renumAll(){
+  let ch=false;
+  const set=(c,m,parts)=>{const t=numFmt({...m,parts})+c.text.slice(m.len);if(t!==c.text){c.text=t;ch=true}};
+  const walk=p=>{
+    const pn=p===doc.root?null:numOf(p.text);let run=null,k=0,kc=0;
+    for(const c of p.children){
+      const m=numOf(c.text);
+      if(!m)run=null;
+      else if(pn&&m.parts.length===pn.parts.length+1&&m.tail!==')'){kc++;set(c,m,[...pn.parts,kc]);run=null} // 5.2 → 5.2.1, 5.2.2 …
+      else if(run&&sameList(m,run)){k++;set(c,m,[...run.parts.slice(0,-1),k])}
+      else{run=m;k=m.parts[m.parts.length-1]}
+      walk(c);
+    }
+  };
+  walk(doc.root);return ch;
+}
+const numWrap=f=>function(...a){
+  const r=f.apply(this,a);
+  if(renumAll()){const ta=list.querySelector('textarea.ed');render(ta?ta.selectionStart:undefined);save()}
+  return r;
+};
+{const _in=indent;indent=function(ids){_in(ids);for(const id of tops(ids)){const f=find(id);if(!f)continue;const pn=numOf(f.p.text),m=numOf(f.n.text);
+  if(pn&&m&&m.parts.length===pn.parts.length&&m.tail!==')')f.n.text=numFmt({...m,parts:[...pn.parts,999]})+f.n.text.slice(m.len)}}}
+{const _out=outdent;outdent=function(ids){_out(ids);for(const id of tops(ids)){const f=find(id);if(!f||f.i<1)continue;const op=f.p.children[f.i-1],opn=numOf(op.text),m=numOf(f.n.text);
+  if(opn&&m&&m.parts.length===opn.parts.length+1)f.n.text=numFmt({...m,tail:opn.tail,parts:[...opn.parts.slice(0,-1),opn.parts[opn.parts.length-1]+1]})+f.n.text.slice(m.len)}}}
+indent=numWrap(indent);outdent=numWrap(outdent);move=numWrap(move);delSel=numWrap(delSel);pasteClip=numWrap(pasteClip);backspace=numWrap(backspace);finishDrag=numWrap(finishDrag);
+
 initSync();setTimeout(calApply,800);
 }
 </script>
