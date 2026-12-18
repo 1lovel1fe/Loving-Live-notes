@@ -566,7 +566,7 @@ function onPaste(e){
     e.preventDefault();snap();typing=false;const a=ta.selectionStart,b=ta.selectionEnd;
     ta.setRangeText(`[${ta.value.slice(a,b)}](${t.trim()})`,a,b,'end');ta.dispatchEvent(new Event('input'));return;
   }if(!t||!(t.includes('\n')||/^\s*- /.test(t)))return;
-  e.preventDefault();const last=insertAfter(editId,parse(t));if(last){editId=last.id;render('end')}
+  e.preventDefault();const pn=parse(t),last=insertAfter(editId,pn);numberPasted(pn);renumAll();if(last){editId=last.id;render('end')}
 }
 
 function bold(ta){
@@ -593,7 +593,7 @@ function pasteClip(after){
   let tgt=after&&find(after)?after:null;
   if(!tgt){const v=visible();tgt=v.length?v[v.length-1].id:null}
   if(!tgt)return false;
-  insertAfter(tgt,nodes);if(editId&&!find(editId))editId=null;
+  insertAfter(tgt,nodes);numberPasted(nodes);if(editId&&!find(editId))editId=null;
   render();sel={a:nodes[0].id,h:nodes[nodes.length-1].id};lastId=sel.h;paintSel();tbShow();return true;
 }
 const NL={yellow:'Geel',red:'Rood',pink:'Roze',green:'Groen',blue:'Blauw',purple:'Paars',gray:'Grijs'};
@@ -728,7 +728,7 @@ sink.addEventListener('copy',e=>{if(!sel)return;e.preventDefault();clipFresh=tru
 sink.addEventListener('cut',e=>{if(!sel)return;e.preventDefault();clipFresh=true;CLIP=JSON.stringify(tops(selIds()).map(id=>find(id).n));e.clipboardData.setData('text/plain',toMd(tops(selIds()).map(id=>find(id).n)));delSel()});
 sink.addEventListener('paste',e=>{if(!sel)return;e.preventDefault();
   {const im=[...(e.clipboardData.items||[])].find(i=>i.kind==='file'&&i.type.startsWith('image/'));if(im){const after=tops(selIds()).pop();imgAdd(im.getAsFile()).then(id=>{if(!id)return;const last=insertAfter(after,[B(`![afbeelding](img:${id})`)]);sel=null;render();save()});return}}
-  const ids=tops(selIds()),last=insertAfter(ids[ids.length-1],parse(e.clipboardData.getData('text/plain')));sel=null;if(last){editId=last.id;render('end')}});
+  const ids=tops(selIds()),pn=parse(e.clipboardData.getData('text/plain')),last=insertAfter(ids[ids.length-1],pn);numberPasted(pn);renumAll();sel=null;if(last){editId=last.id;render('end')}save()});
 
 /* ---------- clicks ---------- */
 list.addEventListener('click',e=>{
@@ -1166,7 +1166,7 @@ async function toolPaste(ta){
   if(ta&&document.contains(ta)&&!text.includes('\n')){snap();typing=false;ta.setRangeText(text,ta.selectionStart,ta.selectionEnd,'end');ta.dispatchEvent(new Event('input'));return}
   const nodes=parse(text);if(!nodes.length){own();return}
   let tg=after&&find(after)?after:null;if(!tg){const v=visible();tg=v.length?v[v.length-1].id:null}if(!tg)return;
-  if(editId)unmount();insertAfter(tg,nodes);render();save();
+  if(editId)unmount();insertAfter(tg,nodes);numberPasted(nodes);renumAll();render();save();
 }
 $('#imgpick').addEventListener('change',async e=>{
   const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
@@ -1332,6 +1332,14 @@ $('#menu').addEventListener('click',e=>{
 coarse.addEventListener?.('change',tbShow);
 render();
 
+/* pasted lines inside a numbered list get numbers too (with or without one of their own) */
+function numberPasted(nodes){
+  for(const n of nodes){const f=find(n.id);if(!f)continue;
+    const pm=numOf(f.p.children[f.i-1]?.text||''),nm=numOf(f.p.children.slice(f.i+1).find(c=>!nodes.includes(c))?.text||'');
+    const ref=pm?{...pm,parts:[...pm.parts.slice(0,-1),pm.parts[pm.parts.length-1]+1]}:nm&&f.i===0?nm:null;if(!ref)continue;
+    const own=numOf(n.text);n.text=numFmt(ref)+(own?n.text.slice(own.len):n.text.replace(/^\s+/,''));
+  }
+}
 /* numbered lists stay in order after Tab, Shift+Tab, moving, pasting and deleting */
 function renumAll(){
   let ch=false;
