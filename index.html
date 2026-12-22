@@ -820,7 +820,11 @@ list.addEventListener('pointerup',()=>finishDrag());
 function finishDrag(){
   if(!drag)return;const d=drag;endDrag();
   if(!d.on&&sel){if(coarse.matches)toggleSel(d.id);else{sel.h=d.id;lastId=d.id;paintSel();tbShow()}return}
-  if(!d.on){const n=find(d.id)?.n;if(n&&(n.children.length||isToggle(n.text))){lastId=d.id;dayClick(d.id)}else zoomTo(d.id);return}
+  if(!d.on){ // click on a bullet: fold open / closed (also while typing); the menu is right-click / hold
+    const n=find(d.id)?.n;if(!n||!n.children.length)return;
+    const ta=list.querySelector('textarea.ed'),pos=ta?ta.selectionStart:undefined;
+    snap();n.collapsed=!n.collapsed;if(editId&&n.collapsed&&editId!==d.id&&isAnc(d.id,editId)){unmount()}
+    const y=scrollY;render(editId?pos:undefined);scrollTo(0,y);save();return}
   if(!d.target)return;
   snap();const nodes=d.ids.map(i=>find(i).n);
   for(const i of d.ids){const f=find(i);f.p.children.splice(f.i,1)}
@@ -1333,7 +1337,7 @@ $('#menu').addEventListener('click',e=>{
       ['Toevoegen',()=>{const n=parse($('#mdIn').value);if(!n.length)return false;snap();doc.root.children.push(...n);zoom=null;editId=null;render();save()},true]]);
   }
   if(m==='keys'){
-    const K=[['Ctrl+K','Zoeken in alle regels, ook ingeklapte (of via ⋯ → Zoeken)'],['Enter','Nieuw blok'],['Shift+Enter','Nieuwe regel in hetzelfde blok'],['Tab / Shift+Tab','Inspringen / terugspringen'],['# ## ### + spatie','Kop (groot, middel, klein)'],['Ctrl+Enter','Taak aan, afvinken, weer uit'],['Ctrl+B','Geselecteerde tekst of het woord bij de cursor vet (**…**)'],['Klik op dagtitel of bolletje','Dag open- of dichtklappen'],['Dubbelklik op dagtitel','Bewerken (telefoon: lang drukken)'],['+ Week','Week toevoegen na de dag waar je cursor staat (ma t/m vr + weekend met Za en Zo), ingeklapt'],['Klik op regel met subtaken','Open- of dichtklappen; dubbelklik = bewerken (telefoon: lang drukken)'],['Lang drukken op bolletje','Menu (zelfde als rechtsklik), ook alles eronder in- of uitklappen'],['Rechtsklik op bolletje','Knippen, kopiëren, verwijderen, kleur (op telefoon: lang drukken)'],['Alt+Shift+↑ / ↓','Blok verplaatsen'],['Ctrl+↑ / ↓','Inklappen / uitklappen'],['Ctrl+A (herhalen)','Eerst de tekst, dan het blok, dan alles onder dezelfde kop, dan de kop zelf met alles eronder, enzovoort'],['Slepen over regels','Meerdere blokken selecteren'],['Telefoon: lang drukken op bolletje → Selecteren','Daarna op een ander bolletje tikken om tot daar te selecteren; ⋯ in de balk voor knippen, verwijderen, kleur'],['Esc of Shift+↑ / ↓','Blokken selecteren'],['Ctrl+C / X / V','Blokken kopiëren, knippen, plakken'],['Ctrl+Z / Ctrl+Shift+Z','Ongedaan maken / opnieuw'],['Bolletje','Slepen = verplaatsen, klikken = inzoomen']];
+    const K=[['Ctrl+K','Zoeken in alle regels, ook ingeklapte (of via ⋯ → Zoeken)'],['Enter','Nieuw blok'],['Shift+Enter','Nieuwe regel in hetzelfde blok'],['Tab / Shift+Tab','Inspringen / terugspringen'],['# ## ### + spatie','Kop (groot, middel, klein)'],['Ctrl+Enter','Taak aan, afvinken, weer uit'],['Ctrl+B','Geselecteerde tekst of het woord bij de cursor vet (**…**)'],['Klik op bolletje','In- of uitklappen, ook terwijl je typt'],['Dubbelklik op dagtitel','Bewerken (telefoon: lang drukken)'],['+ Week','Week toevoegen na de dag waar je cursor staat (ma t/m vr + weekend met Za en Zo), ingeklapt'],['Klik op regel met subtaken','Open- of dichtklappen; dubbelklik = bewerken (telefoon: lang drukken)'],['Lang drukken op bolletje','Menu (zelfde als rechtsklik), ook alles eronder in- of uitklappen'],['Rechtsklik op bolletje','Knippen, kopiëren, verwijderen, kleur (op telefoon: lang drukken)'],['Alt+Shift+↑ / ↓','Blok verplaatsen'],['Ctrl+↑ / ↓','Inklappen / uitklappen'],['Ctrl+A (herhalen)','Eerst de tekst, dan het blok, dan alles onder dezelfde kop, dan de kop zelf met alles eronder, enzovoort'],['Slepen over regels','Meerdere blokken selecteren'],['Telefoon: lang drukken op bolletje → Selecteren','Daarna op een ander bolletje tikken om tot daar te selecteren; ⋯ in de balk voor knippen, verwijderen, kleur'],['Esc of Shift+↑ / ↓','Blokken selecteren'],['Ctrl+C / X / V','Blokken kopiëren, knippen, plakken'],['Ctrl+Z / Ctrl+Shift+Z','Ongedaan maken / opnieuw'],['Bolletje slepen','Verplaatsen (inzoomen: via rechtsklik / lang drukken)']];
     dialog('Sneltoetsen',`<div class="keys">${K.map(([a,b])=>`<kbd>${esc(a)}</kbd><span>${esc(b)}</span>`).join('')}</div>`,[]);
   }
 });
@@ -1388,7 +1392,7 @@ const numWrap=(f,idsOf)=>function(...a){
   if(pn&&m&&m.parts.length===pn.parts.length&&m.tail!==')')f.n.text=numFmt({...m,parts:[...pn.parts,999]})+f.n.text.slice(m.len)}}}
 {const _out=outdent;outdent=function(ids){_out(ids);for(const id of tops(ids)){const f=find(id);if(!f||f.i<1)continue;const op=f.p.children[f.i-1],opn=numOf(op.text),m=numOf(f.n.text);
   if(opn&&m&&m.parts.length===opn.parts.length+1)f.n.text=numFmt({...m,tail:opn.tail,parts:[...opn.parts.slice(0,-1),opn.parts[opn.parts.length-1]+1]})+f.n.text.slice(m.len)}}}
-indent=numWrap(indent,a=>a[0]);outdent=numWrap(outdent,a=>a[0]);move=numWrap(move,a=>a[0]);delSel=numWrap(delSel,()=>sel?selIds():[]);pasteClip=numWrap(pasteClip,a=>[a[0]||lastId]);backspace=numWrap(backspace,a=>[a[0]]);finishDrag=numWrap(finishDrag,()=>drag?drag.ids:[]);
+indent=numWrap(indent,a=>a[0]);outdent=numWrap(outdent,a=>a[0]);move=numWrap(move,a=>a[0]);delSel=numWrap(delSel,()=>sel?selIds():[]);pasteClip=numWrap(pasteClip,a=>[a[0]||lastId]);backspace=numWrap(backspace,a=>[a[0]]);finishDrag=numWrap(finishDrag,()=>drag&&drag.ids||[]);
 
 {const K='lln.scroll';
  addEventListener('pagehide',()=>{try{sessionStorage.setItem(K,JSON.stringify({y:scrollY,z:zoom||null,t:Date.now()}))}catch(e){}});
