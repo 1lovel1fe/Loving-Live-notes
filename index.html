@@ -930,7 +930,7 @@ function ruleHit(rr,s,y,m,d){
 }
 function calBuild(txt){
   let curO=false;const overK=new Set();
-  const evs=icsParse(txt),out={},now=new Date(),calTz=((/^X-WR-TIMEZONE:(.+)$/m.exec(txt)||[])[1]||'').trim();
+  const evs=icsParse(txt),out={},now=new Date();
   const from=dayNum(now.getFullYear(),now.getMonth(),now.getDate())-62,to=from+62+400;
   const over=new Set();for(const e of evs)if(e.rid&&e.uid){over.add(e.uid+'|'+(e.rid.all?ymd(e.rid.y,e.rid.m,e.rid.d):e.rid.ms));over.add(e.uid+'|d'+ymd(e.rid.y,e.rid.m,e.rid.d))}
   const add=(e,y,m,d,key)=>{
@@ -941,15 +941,7 @@ function calBuild(txt){
       return;
     }
     const dur=e.e&&e.e.ms&&s.ms!=null?e.e.ms-s.ms:null;
-    let W=s.tz&&s.tz!=='Z'?{y,m,d,h:s.h,mi:s.mi}:null;
-    if(!W&&calTz){try{const ms0=wallMs(y,m,d,s.h,s.mi,s.s,s.tz),p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:calTz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(new Date(ms0)).map(x=>[x.type,x.value]));W={y:+p.year,m:p.month-1,d:+p.day,h:+p.hour%24,mi:+p.minute}}catch(x){}}
-    if(W){ // show the time as the agenda shows it (its own time zone), not converted to this device's zone
-      ({y,m,d}=W);s={...s,h:W.h,mi:W.mi};
-      const w=Date.UTC(y,m,d,s.h,s.mi),dn=dayNum(y,m,d);if(dn<from||dn>to)return;
-      const ew=dur!=null?new Date(w+dur):null;
-      (out[ymd(y,m,d)]??=[]).push({t:`${pad2(s.h)}:${pad2(s.mi)}`,u:ew?`${pad2(ew.getUTCHours())}:${pad2(ew.getUTCMinutes())}`:'',s:e.sum||'(geen titel)',k:key,...(curO?{o:1}:{})});
-      return;
-    }
+    // times are shown in this device's own time zone (Amsterdam when you're in Amsterdam, Portugal when you're there)
     const ms=wallMs(y,m,d,s.h,s.mi,s.s,s.tz),dt=new Date(ms),dn=dayNum(dt.getFullYear(),dt.getMonth(),dt.getDate());
     if(dn<from||dn>to)return;
     let em=null;if(dur!=null)em=ms+dur;
