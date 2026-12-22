@@ -929,19 +929,29 @@ function ruleHit(rr,s,y,m,d){
   return false;
 }
 function calBuild(txt){
-  const evs=icsParse(txt),out={},now=new Date();
+  const evs=icsParse(txt),out={},now=new Date(),calTz=((/^X-WR-TIMEZONE:(.+)$/m.exec(txt)||[])[1]||'').trim();
   const from=dayNum(now.getFullYear(),now.getMonth(),now.getDate())-62,to=from+62+400;
   const over=new Set();for(const e of evs)if(e.rid&&e.uid)over.add(e.uid+'|'+(e.rid.all?ymd(e.rid.y,e.rid.m,e.rid.d):e.rid.ms));
   const add=(e,y,m,d,key)=>{
-    const s=e.s;
+    let s=e.s;
     if(s.all){
       let len=1;if(e.e&&e.e.all)len=Math.max(1,dayNum(e.e.y,e.e.m,e.e.d)-dayNum(s.y,s.m,s.d));
       for(let k=0;k<len&&k<62;k++){const dt=new Date(y,m,d+k,12),dn=dayNum(dt.getFullYear(),dt.getMonth(),dt.getDate());if(dn<from||dn>to)continue;(out[keyOf(dt)]??=[]).push({t:'',s:e.sum||'(geen titel)',k:key+(k?'#'+k:'')})}
       return;
     }
+    const dur=e.e&&e.e.ms&&s.ms!=null?e.e.ms-s.ms:null;
+    let W=s.tz&&s.tz!=='Z'?{y,m,d,h:s.h,mi:s.mi}:null;
+    if(!W&&calTz){try{const ms0=wallMs(y,m,d,s.h,s.mi,s.s,s.tz),p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:calTz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(new Date(ms0)).map(x=>[x.type,x.value]));W={y:+p.year,m:p.month-1,d:+p.day,h:+p.hour%24,mi:+p.minute}}catch(x){}}
+    if(W){ // show the time as the agenda shows it (its own time zone), not converted to this device's zone
+      ({y,m,d}=W);s={...s,h:W.h,mi:W.mi};
+      const w=Date.UTC(y,m,d,s.h,s.mi),dn=dayNum(y,m,d);if(dn<from||dn>to)return;
+      const ew=dur!=null?new Date(w+dur):null;
+      (out[ymd(y,m,d)]??=[]).push({t:`${pad2(s.h)}:${pad2(s.mi)}`,u:ew?`${pad2(ew.getUTCHours())}:${pad2(ew.getUTCMinutes())}`:'',s:e.sum||'(geen titel)',k:key});
+      return;
+    }
     const ms=wallMs(y,m,d,s.h,s.mi,s.s,s.tz),dt=new Date(ms),dn=dayNum(dt.getFullYear(),dt.getMonth(),dt.getDate());
     if(dn<from||dn>to)return;
-    let em=null;if(e.e&&e.e.ms)em=ms+(e.e.ms-s.ms);
+    let em=null;if(dur!=null)em=ms+dur;
     (out[keyOf(dt)]??=[]).push({t:`${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`,u:em?`${pad2(new Date(em).getHours())}:${pad2(new Date(em).getMinutes())}`:'',s:e.sum||'(geen titel)',k:key});
   };
   for(const e of evs){
