@@ -929,14 +929,15 @@ function ruleHit(rr,s,y,m,d){
   return false;
 }
 function calBuild(txt){
+  let curO=false;const overK=new Set();
   const evs=icsParse(txt),out={},now=new Date(),calTz=((/^X-WR-TIMEZONE:(.+)$/m.exec(txt)||[])[1]||'').trim();
   const from=dayNum(now.getFullYear(),now.getMonth(),now.getDate())-62,to=from+62+400;
-  const over=new Set();for(const e of evs)if(e.rid&&e.uid)over.add(e.uid+'|'+(e.rid.all?ymd(e.rid.y,e.rid.m,e.rid.d):e.rid.ms));
+  const over=new Set();for(const e of evs)if(e.rid&&e.uid){over.add(e.uid+'|'+(e.rid.all?ymd(e.rid.y,e.rid.m,e.rid.d):e.rid.ms));over.add(e.uid+'|d'+ymd(e.rid.y,e.rid.m,e.rid.d))}
   const add=(e,y,m,d,key)=>{
     let s=e.s;
     if(s.all){
       let len=1;if(e.e&&e.e.all)len=Math.max(1,dayNum(e.e.y,e.e.m,e.e.d)-dayNum(s.y,s.m,s.d));
-      for(let k=0;k<len&&k<62;k++){const dt=new Date(y,m,d+k,12),dn=dayNum(dt.getFullYear(),dt.getMonth(),dt.getDate());if(dn<from||dn>to)continue;(out[keyOf(dt)]??=[]).push({t:'',s:e.sum||'(geen titel)',k:key+(k?'#'+k:'')})}
+      for(let k=0;k<len&&k<62;k++){const dt=new Date(y,m,d+k,12),dn=dayNum(dt.getFullYear(),dt.getMonth(),dt.getDate());if(dn<from||dn>to)continue;(out[keyOf(dt)]??=[]).push({t:'',s:e.sum||'(geen titel)',k:key+(k?'#'+k:''),...(curO?{o:1}:{})})}
       return;
     }
     const dur=e.e&&e.e.ms&&s.ms!=null?e.e.ms-s.ms:null;
@@ -946,18 +947,18 @@ function calBuild(txt){
       ({y,m,d}=W);s={...s,h:W.h,mi:W.mi};
       const w=Date.UTC(y,m,d,s.h,s.mi),dn=dayNum(y,m,d);if(dn<from||dn>to)return;
       const ew=dur!=null?new Date(w+dur):null;
-      (out[ymd(y,m,d)]??=[]).push({t:`${pad2(s.h)}:${pad2(s.mi)}`,u:ew?`${pad2(ew.getUTCHours())}:${pad2(ew.getUTCMinutes())}`:'',s:e.sum||'(geen titel)',k:key});
+      (out[ymd(y,m,d)]??=[]).push({t:`${pad2(s.h)}:${pad2(s.mi)}`,u:ew?`${pad2(ew.getUTCHours())}:${pad2(ew.getUTCMinutes())}`:'',s:e.sum||'(geen titel)',k:key,...(curO?{o:1}:{})});
       return;
     }
     const ms=wallMs(y,m,d,s.h,s.mi,s.s,s.tz),dt=new Date(ms),dn=dayNum(dt.getFullYear(),dt.getMonth(),dt.getDate());
     if(dn<from||dn>to)return;
     let em=null;if(dur!=null)em=ms+dur;
-    (out[keyOf(dt)]??=[]).push({t:`${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`,u:em?`${pad2(new Date(em).getHours())}:${pad2(new Date(em).getMinutes())}`:'',s:e.sum||'(geen titel)',k:key});
+    (out[keyOf(dt)]??=[]).push({t:`${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`,u:em?`${pad2(new Date(em).getHours())}:${pad2(new Date(em).getMinutes())}`:'',s:e.sum||'(geen titel)',k:key,...(curO?{o:1}:{})});
   };
   for(const e of evs){
     if(e.st==='CANCELLED')continue;const s=e.s;
     const uidk=e.uid||(e.sum+'@'+ymd(s.y,s.m,s.d));
-    if(!e.rr||e.rid){add(e,s.y,s.m,s.d,e.rid?uidk+'|'+ymd(e.rid.y,e.rid.m,e.rid.d):uidk);continue}
+    if(!e.rr||e.rid){curO=!!e.rid;const kk=e.rid?uidk+'|'+ymd(e.rid.y,e.rid.m,e.rid.d):uidk;if(e.rid)overK.add(kk);add(e,s.y,s.m,s.d,kk);curO=false;continue}
     const rr=e.rr,cnt=rr.COUNT?+rr.COUNT:Infinity,until=rr.UNTIL?icsDate(rr.UNTIL,{}):null;
     const ex=new Set(e.ex.filter(Boolean).map(x=>x.all?ymd(x.y,x.m,x.d):x.ms));
     let n=0;const start=dayNum(s.y,s.m,s.d),lim=Math.min(to+1,start+366*30);
@@ -968,11 +969,12 @@ function calBuild(txt){
       if(until){if(until.all?dn>dayNum(until.y,until.m,until.d):ms>until.ms)break}
       n++;
       const k=s.all?ymd(y,m,d):ms;
-      if(ex.has(k)||over.has(e.uid+'|'+k))continue;
+      if(ex.has(k)||over.has(e.uid+'|'+k)||over.has(e.uid+'|d'+ymd(y,m,d)))continue;
       add(e,y,m,d,uidk+'|'+ymd(y,m,d));
     }
   }
-  for(const k in out)out[k].sort((a,b)=>(a.t||'').localeCompare(b.t||''));
+  for(const k in out){out[k]=out[k].filter(x=>x.o||!overK.has(x.k)); // a changed single occurrence replaces the original one
+    out[k].sort((a,b)=>(a.t||'').localeCompare(b.t||''))}
   return out;
 }
 let calBusy=false,calLast=0;
