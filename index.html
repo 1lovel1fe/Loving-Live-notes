@@ -712,7 +712,7 @@ function delSel(){
   const first=visible().findIndex(b=>b.id===ids[0]);snap();
   for(const id of ids){const f=find(id);if(f)f.p.children.splice(f.i,1)}
   sel=null;render();const pick=visible()[Math.max(0,first-1)];
-  if(pick&&!coarse.matches){sel={a:pick.id,h:pick.id};paintSel();focusSink()}
+  if(pick)lastId=pick.id; // nothing stays selected: a selected parent would light up all its sub-items and a second Delete would remove them
   save();
 }
 sink.addEventListener('keydown',e=>{
