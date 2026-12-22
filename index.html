@@ -300,7 +300,7 @@ function merge(Bd,Ld,Rd){
 function applyRemote(d,note){
   const ta=list.querySelector('textarea.ed'),pos=ta?ta.selectionStart:'end';
   snap();doc=JSON.parse(JSON.stringify(d));typing=false;if(zoom&&!find(zoom))zoom=null;if(sel&&(!find(sel.a)||!find(sel.h)))sel=null;
-  if(editId&&!find(editId))editId=null;render(pos);if(note)stat(note);if(doc.calUrl&&!calLast)setTimeout(()=>calRefresh(),500);
+  if(editId&&!find(editId))editId=null;{const y=scrollY;render(pos);scrollTo(0,y)}if(note)stat(note);if(doc.calUrl&&!calLast)setTimeout(()=>calRefresh(),500);
 }
 function onRemote(sn){
   clearTimeout(loadT);
@@ -392,7 +392,7 @@ function inline(t){
     if(m[1]!==undefined){plain(last,m.index);out+=`<a href="${esc(m[2])}" target="_blank" rel="noopener" data-s="${m.index+1}">${esc(m[1])}</a>`;last=m.index+m[0].length}
     else if(m[3]!==undefined){plain(last,m.index);out+=`<b><span data-s="${m.index+2}">${esc(m[3])}</span></b>`;last=m.index+m[0].length}
     else if(m[4]){plain(last,m.index);let lab=m[4];try{const u=new URL(m[4]);lab=u.hostname.replace(/^www\./,'')+(u.pathname.length>1||u.search?'/…':'')}catch(e){}out+=`<a href="${esc(m[4])}" target="_blank" rel="noopener" title="${esc(m[4])}" data-s="${m.index}">${esc(lab)}</a>`;last=m.index+m[0].length}
-    else if(m[7]){plain(last,m.index);out+=`<img class="thumb" data-img="${m[7]}" data-s="${m.index}" alt="afbeelding">`;last=m.index+m[0].length}
+    else if(m[7]){plain(last,m.index);out+=`<img class="thumb" data-img="${m[7]}" data-s="${m.index}" data-e="${m.index+m[0].length}" alt="afbeelding">`;last=m.index+m[0].length}
     else{const st=m.index+m[5].length;plain(last,st);out+=`<span class="tag" data-s="${st}">${esc(m[6])}</span>`;last=st+m[6].length}
   }
   plain(last,t.length);return out;
@@ -482,7 +482,11 @@ function caretAt(x,y,row){
   let node,off;
   if(document.caretPositionFromPoint){const p=document.caretPositionFromPoint(x,y);if(p){node=p.offsetNode;off=p.offset}}
   else if(document.caretRangeFromPoint){const r=document.caretRangeFromPoint(x,y);if(r){node=r.startContainer;off=r.startOffset}}
-  return rawPos(node,off,row)??'end';
+  let pos=rawPos(node,off,row)??'end';
+  // clicked next to a picture: put the cursor before or after the whole picture, never inside it
+  for(const im of row?row.querySelectorAll('img.thumb'):[]){const r=im.getBoundingClientRect();if(y<r.top-6||y>r.bottom+6)continue;
+    if(x>=r.left+r.width/2){const e=+im.dataset.e;if(pos==='end'||pos<e)pos=e}else if(x>=r.left-4&&typeof pos==='number'&&pos>+im.dataset.s)pos=+im.dataset.s}
+  return pos;
 }
 
 /* ---------- structure operations ---------- */
@@ -1055,7 +1059,7 @@ function calApply(){
     }
   }
   const arr=[...seen];if(arr.length>3000)arr.splice(0,arr.length-3000);
-  if(ch||arr.length!==(doc.calSeen||[]).length){doc.calSeen=arr;if(ch)snap();const ta=list.querySelector('textarea.ed');render(ta?ta.selectionStart:undefined);save()}
+  if(ch||arr.length!==(doc.calSeen||[]).length){doc.calSeen=arr;if(ch)snap();const ta=list.querySelector('textarea.ed'),y=scrollY;render(ta?ta.selectionStart:undefined);scrollTo(0,y);save()}
 }
 function calDialog(){
   const url=calUrl();
@@ -1386,6 +1390,10 @@ const numWrap=(f,idsOf)=>function(...a){
   if(opn&&m&&m.parts.length===opn.parts.length+1)f.n.text=numFmt({...m,tail:opn.tail,parts:[...opn.parts.slice(0,-1),opn.parts[opn.parts.length-1]+1]})+f.n.text.slice(m.len)}}}
 indent=numWrap(indent,a=>a[0]);outdent=numWrap(outdent,a=>a[0]);move=numWrap(move,a=>a[0]);delSel=numWrap(delSel,()=>sel?selIds():[]);pasteClip=numWrap(pasteClip,a=>[a[0]||lastId]);backspace=numWrap(backspace,a=>[a[0]]);finishDrag=numWrap(finishDrag,()=>drag?drag.ids:[]);
 
+{const K='lln.scroll';
+ addEventListener('pagehide',()=>{try{sessionStorage.setItem(K,JSON.stringify({y:scrollY,z:zoom||null,t:Date.now()}))}catch(e){}});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)try{sessionStorage.setItem(K,JSON.stringify({y:scrollY,z:zoom||null,t:Date.now()}))}catch(e){}});
+ try{const v=JSON.parse(sessionStorage.getItem(K)||'null');if(v&&Date.now()-v.t<12*3600e3&&(!v.z||find(v.z))){if(v.z){zoom=v.z;render()}if('scrollRestoration' in history)history.scrollRestoration='manual';requestAnimationFrame(()=>scrollTo(0,v.y))}}catch(e){}}
 initSync();setTimeout(calApply,800);
 }
 </script>
