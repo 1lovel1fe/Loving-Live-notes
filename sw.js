@@ -1,4 +1,4 @@
-const V='lln-v52';
+const V='lln-v53';
 const KEEP='lln-shell'; // fixed name: always holds the last working app, never deleted
 const SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 const LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
