@@ -273,7 +273,7 @@ async function push(){
     stat('Offline, synchroniseert later');setTimeout(schedulePush,15000)}
   pushing=false;if(pushAgain){pushAgain=false;push()}
 }
-function flat(d){const m=new Map();const walk=(n,pid)=>n.children.forEach((c,i)=>{m.set(c.id,{text:c.text,done:c.done??null,color:c.color||null,collapsed:!!c.collapsed,conflict:c.conflict||null,cal:c.cal||null,ag:c.ag||null,calv:c.calv||null,cald:c.cald||null,p:pid,i,prev:i?n.children[i-1].id:null});walk(c,c.id)});walk(d.root,'root');return m}
+function flat(d){const m=new Map();const walk=(n,pid)=>n.children.forEach((c,i)=>{m.set(c.id,{text:c.text,done:c.done??null,color:c.color||null,collapsed:!!c.collapsed,conflict:c.conflict||null,cal:c.cal||null,calt:c.calt||null,ag:c.ag||null,calv:c.calv||null,cald:c.cald||null,p:pid,i,prev:i?n.children[i-1].id:null});walk(c,c.id)});walk(d.root,'root');return m}
 let lastConflicts=0;
 function merge(Bd,Ld,Rd){
   const b=flat(Bd),l=flat(Ld),r=flat(Rd),out=new Map();lastConflicts=0;
@@ -281,7 +281,7 @@ function merge(Bd,Ld,Rd){
     const x=l.get(id),y=r.get(id),z=b.get(id);
     if(z&&(!x||!y)){const o=x||y;if(o&&o.text!==z.text)out.set(id,{...o,side:x?0:1});continue}
     if(!z){out.set(id,{...(x||y),side:x?0:1});continue}
-    const f={};for(const k of['text','done','color','collapsed','conflict','cal','calv','cald','ag'])f[k]=x[k]!==z[k]?x[k]:y[k];
+    const f={};for(const k of['text','done','color','collapsed','conflict','cal','calv','cald','calt','ag'])f[k]=x[k]!==z[k]?x[k]:y[k];
     const lm=x.p!==z.p||x.prev!==z.prev,rm=y.p!==z.p||y.prev!==z.prev,pos=lm||!rm?x:y;
     out.set(id,{...f,p:pos.p,i:pos.i,side:lm||!rm?0:1});
     if(x.text!==z.text&&y.text!==z.text&&x.text!==y.text){
@@ -289,7 +289,7 @@ function merge(Bd,Ld,Rd){
       out.set(uid(),{text:y.text,done:y.done,color:null,collapsed:false,conflict:id,p:pos.p,i:pos.i+0.5,side:2});
     }
   }
-  const nodes=new Map([...out].map(([id,v])=>[id,{id,text:v.text,done:v.done,color:v.color||undefined,collapsed:v.collapsed,conflict:v.conflict||undefined,...(v.cal?{cal:v.cal,calv:v.calv,cald:v.cald}:{}),...(v.ag?{ag:true}:{}),children:[]}]));
+  const nodes=new Map([...out].map(([id,v])=>[id,{id,text:v.text,done:v.done,color:v.color||undefined,collapsed:v.collapsed,conflict:v.conflict||undefined,...(v.cal?{cal:v.cal,calv:v.calv,cald:v.cald,...(v.calt?{calt:v.calt}:{})}:{}),...(v.ag?{ag:true}:{}),children:[]}]));
   const kids=new Map();
   for(const[id,v]of out){const pp=v.p==='root'||out.has(v.p)?v.p:'root';if(!kids.has(pp))kids.set(pp,[]);kids.get(pp).push([v.i,v.side,id])}
   const root={id:'root',text:'',done:null,collapsed:false,children:[]},seen=new Set();
@@ -563,7 +563,7 @@ function onPaste(e){
   const im=[...(e.clipboardData.items||[])].find(i=>i.kind==='file'&&i.type.startsWith('image/'));
   if(im){e.preventDefault();const ta=e.target,a=ta.selectionStart,b=ta.selectionEnd;imgAdd(im.getAsFile()).then(id=>{if(!id)return;snap();typing=false;const pre=a>0&&!/\s$/.test(ta.value.slice(0,a))?' ':'';ta.setRangeText(`${pre}![afbeelding](img:${id})`,a,b,'end');ta.dispatchEvent(new Event('input'))});return}
   const t=e.clipboardData.getData('text/plain'),ta=e.target;
-  if(t&&/^https?:\/\/\S+$/.test(t.trim())&&ta.selectionStart!==ta.selectionEnd){
+  if(t&&!coarse.matches&&/^https?:\/\/\S+$/.test(t.trim())&&ta.selectionStart!==ta.selectionEnd){
     e.preventDefault();snap();typing=false;const a=ta.selectionStart,b=ta.selectionEnd;
     ta.setRangeText(`[${ta.value.slice(a,b)}](${t.trim()})`,a,b,'end');ta.dispatchEvent(new Event('input'));return;
   }if(!t||!(t.includes('\n')||/^\s*- /.test(t)))return;
@@ -867,7 +867,7 @@ tb.addEventListener('pointerup',e=>{
 /* ---------- agenda (ICS feed, e.g. Proton Calendar share link) ---------- */
 const CALK='lln.cal',CALU='lln.calurl';
 const calUrl=()=>{let u=doc.calUrl||'';if(!u){try{u=localStorage.getItem(CALU)||''}catch(e){}if(u&&doc.calUrl===undefined){doc.calUrl=u;save()}}return u};
-let CAL={};try{CAL=JSON.parse(localStorage.getItem(CALK)||'{}').ev||{}}catch(e){}
+let CAL={},calAt=0;try{const c=JSON.parse(localStorage.getItem(CALK)||'{}');CAL=c.ev||{};calAt=c.at||0}catch(e){}
 const pad2=n=>String(n).padStart(2,'0');
 const ymd=(y,m,d)=>`${y}-${pad2(m+1)}-${pad2(d)}`;
 const keyOf=dt=>ymd(dt.getFullYear(),dt.getMonth(),dt.getDate());
@@ -976,7 +976,7 @@ async function calRefresh(force){
     if(error)throw error;
     const txt=typeof data==='string'?data:await new Response(data).text();
     if(!/BEGIN:VCALENDAR/.test(txt))throw new Error('Geen agenda ontvangen');
-    CAL=calBuild(txt);calLast=Date.now();calFresh=true;
+    CAL=calBuild(txt);calLast=Date.now();calAt=calLast;calFresh=true;
     try{localStorage.setItem(CALK,JSON.stringify({at:calLast,ev:CAL}))}catch(e){}
     calApply();
     if(force)stat('Agenda bijgewerkt');
@@ -1025,7 +1025,7 @@ function calApply(){
     if(!e.k)continue;feed.add(e.k);
     const ver=`${date}|${e.t}|${e.s}|${e.u||''}`,text=e.t?`${e.t}${e.u?'-'+e.u:''} ${e.s}`:e.s,have=ex.get(e.k);
     if(have){
-      seen.add(e.k);if(have.n.calv===ver)continue;
+      seen.add(e.k);if(have.n.calv===ver||(have.n.calt||0)>=calAt)continue;have.n.calt=calAt;
       have.n.text=text;have.n.calv=ver;ch=true;
       if(have.n.cald!==date){const tg=dayFor.get(date),tn=tg&&find(tg);if(tn&&tn.n!==have.p){have.p.children.splice(have.p.children.indexOf(have.n),1);calInsert(tn.n,have.n);have.p=tn.n}have.n.cald=date}
       continue;
@@ -1040,7 +1040,7 @@ function calApply(){
     }
     const tn=tg&&find(tg);if(!tn)continue;
     let id=calHash(e.k);if(find(id))id=uid();
-    calInsert(tn.n,{id,text,done:null,collapsed:false,children:[],cal:e.k,calv:ver,cald:date});seen.add(e.k);ch=true;
+    calInsert(tn.n,{id,text,done:null,collapsed:false,children:[],cal:e.k,calv:ver,cald:date,calt:calAt});seen.add(e.k);ch=true;
   }
   if(calFresh){
     const now=new Date(),lo=keyOf(new Date(now.getFullYear(),now.getMonth(),now.getDate()-60));
@@ -1162,7 +1162,7 @@ async function toolPaste(ta){
     for(const it of items){const t=it.types.find(x=>x.startsWith('image/'));if(t){const id=await imgAdd(await it.getType(t));if(id)putImg(id,ta,after);return}}
     for(const it of items)if(it.types.includes('text/plain')){text=await(await it.getType('text/plain')).text();break}
   }else{try{if(navigator.clipboard&&navigator.clipboard.readText)text=await navigator.clipboard.readText()}catch(e){}}
-  if(!text){own();return}
+  if(!text){if(ta&&document.contains(ta)&&!clipFresh){stat('Plakken: houd lang ingedrukt in de regel → Plakken');return}own();return}
   if(CLIP){try{if(text.trim()===toMd(JSON.parse(CLIP)).trim()){own();return}}catch(e){}}
   if(ta&&document.contains(ta)&&!text.includes('\n')){snap();typing=false;ta.setRangeText(text,ta.selectionStart,ta.selectionEnd,'end');ta.dispatchEvent(new Event('input'));return}
   const nodes=parse(text);if(!nodes.length){own();return}
